@@ -1,0 +1,3 @@
+*.iso
+.pve-*
+__pycache__/

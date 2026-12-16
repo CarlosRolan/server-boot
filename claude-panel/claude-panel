@@ -1,0 +1,184 @@
+#!/usr/bin/python3
+"""Session picker and image source for the Proxmox "Claude Code" tab. Runs as user claude."""
+import base64, glob, json, os, re, subprocess, sys, time
+
+CLAUDE = "/home/claude/.local/bin/claude"
+WORK = "/home/claude/servidor"
+# Claude keeps chats per folder. New ones use WORK; /home/claude holds the older ones.
+PROJECTS = "/home/claude/.claude/projects/"
+CHATS = {PROJECTS + "-home-claude-servidor": WORK, PROJECTS + "-home-claude": "/home/claude"}
+IMAGES = WORK + "/imagenes"
+TYPES = {"png": "png", "jpg": "jpeg", "jpeg": "jpeg", "gif": "gif", "webp": "webp"}
+MAX_BYTES = 5 * 1024 * 1024
+
+
+def images(name=None):
+    """Print the image list as JSON, newest first, or one image as a data URL."""
+    files = []
+    for f in os.scandir(IMAGES) if os.path.isdir(IMAGES) else []:
+        ext = f.name.rpartition(".")[2].lower()
+        # same names the API accepts
+        if re.fullmatch(r"[A-Za-z0-9_][A-Za-z0-9_ .()-]*", f.name) and ext in TYPES and f.is_file():
+            if f.stat().st_size <= MAX_BYTES:
+                files.append({"name": f.name, "mtime": f.stat().st_mtime_ns // 1000000, "type": TYPES[ext]})
+    files.sort(key=lambda f: f["mtime"], reverse=True)
+    if name is None:
+        print(json.dumps(files[:100]))
+        return
+    kind = next((f["type"] for f in files if f["name"] == name), None)
+    if not kind:
+        sys.exit("image not found")
+    with open(os.path.join(IMAGES, name), "rb") as f:
+        data = base64.b64encode(f.read()).decode()
+    print(f"data:image/{kind};base64,")
+    # short lines: Proxmox reads the output line by line and joins it
+    for i in range(0, len(data), 4000):
+        print(data[i:i + 4000])
+
+
+def out(*cmd):
+    return subprocess.run(cmd, capture_output=True, text=True).stdout
+
+
+def tmux_name(pid, panes):
+    """Climb from a Claude process to the tmux pane that holds it."""
+    while pid > 1:
+        if pid in panes:
+            return panes[pid]
+        try:
+            with open(f"/proc/{pid}/stat") as f:
+                pid = int(f.read().rsplit(")", 1)[1].split()[1])
+        except OSError:
+            return None
+    return None
+
+
+def sessions():
+    panes = {}
+    for line in out("tmux", "list-panes", "-a", "-F", "#{pane_pid} #{session_name}").splitlines():
+        pid, name = line.split(" ", 1)
+        panes[int(pid)] = name
+    try:
+        agents = json.loads(out(CLAUDE, "agents", "--json") or "[]")
+    except ValueError:
+        agents = []
+    ids = [a.get("sessionId") for a in agents]
+    rows = []
+    for a in agents:
+        tmux = tmux_name(a.get("pid") or 0, panes)
+        note = "" if tmux else "(open at claude.ai/code)"
+        if ids.count(a.get("sessionId")) > 1:
+            note = f"DUPLICATE, started {time.strftime('%H:%M', time.localtime(a.get('startedAt', 0) / 1000))}"
+        rows.append((clean(a.get("name")), a.get("status") or "", tmux, note))
+    listed = {row[2] for row in rows}
+    # Claude only registers after its startup questions, such as folder trust
+    for tmux in sorted(set(panes.values()) - listed):
+        if tmux.startswith("claude"):
+            rows.append((tmux, "waiting", tmux, "starting, or needs an answer: open it"))
+    return rows, {row_id: row[2] for row_id, row in zip(ids, rows)}
+
+
+def clean(title):
+    return "".join(c for c in title or "(no name)" if c.isprintable())[:50]
+
+
+def saved_chats():
+    """Saved chats, newest first, as (id, title, time, folder)."""
+    chats = []
+    paths = [path for folder in CHATS for path in glob.glob(folder + "/*.jsonl")]
+    for path in sorted(paths, key=os.path.getmtime, reverse=True):
+        chat = os.path.basename(path)[:-len(".jsonl")]
+        titles = {}
+        with open(path, encoding="utf-8", errors="replace") as f:
+            for line in f:
+                if '-title"' in line[:200]:
+                    try:
+                        titles.update(json.loads(line))
+                    except ValueError:
+                        pass
+        title = clean(titles.get("customTitle") or titles.get("aiTitle"))
+        chats.append((chat, title, os.path.getmtime(path), CHATS[os.path.dirname(path)]))
+        if len(chats) == 20:
+            break
+    return chats
+
+
+def attach(tmux):
+    subprocess.run(["tmux", "-u", "attach-session", "-t", "=" + tmux])
+
+
+def start(name, folder, *args):
+    # -A attaches if the name exists, so two windows cannot start the same chat twice
+    subprocess.run(["tmux", "-u", "new-session", "-A", "-s", name, "-c", folder, CLAUDE, "--remote-control", *args])
+
+
+def pick(text, items):
+    """The item chosen by its number in the list, or None."""
+    return items[int(text) - 1] if text.isdecimal() and 1 <= int(text) <= len(items) else None
+
+
+def open_chat(chat, folder):
+    """One chat, one tmux session: go to the running one, or start it. Returns a message if it cannot."""
+    rows, running = sessions()
+    if chat in running:
+        if not running[chat]:
+            return "That chat is open outside tmux. Use claude.ai/code, or close it there first."
+        return attach(running[chat])
+    name = "claude-" + chat
+    waiting = [row[2] for row in rows if row[1] == "waiting" and row[3].startswith("starting")]
+    if name in waiting:
+        return attach(name)
+    if waiting:
+        return f"'{waiting[0]}' is still starting and may hold that chat. Open it and answer it, or close it, first."
+    if name in {row[2] for row in rows}:
+        name += time.strftime("-%H%M%S")  # that session moved on to another chat
+    start(name, folder, "--resume", chat)
+
+
+def reopen():
+    running = sessions()[1]
+    chats = saved_chats()
+    print("\033[2J\033[H\n  Saved chats\n")
+    for i, (chat, title, when, _) in enumerate(chats, 1):
+        state = "OPEN, goes to its session" if chat in running else ""
+        print(f"  {i})  {title:<50}  {time.strftime('%d %b %H:%M', time.localtime(when))}  {state}")
+    chat = pick(input("\n  Choose, or Enter to go back: ").strip(), chats)
+    message = chat and open_chat(chat[0], chat[3])
+    if message:
+        input(f"\n  {message}\n  Press Enter. ")
+
+
+def main():
+    os.makedirs(WORK, exist_ok=True)
+    os.chdir(WORK)
+    while True:
+        rows, _ = sessions()
+        print("\033[2J\033[H\n  Claude Code sessions on this server\n")
+        for i, (title, status, _, note) in enumerate(rows, 1):
+            print(f"  {i})  {title:<50}  {status:<8}  {note}")
+        if not rows:
+            print("  No active sessions.")
+        print("\n  n)    New session\n  r)    Reopen a saved chat\n  x 2)  Close session 2 (the chat stays saved)\n  Enter)  Refresh\n")
+        print("  Inside a session, press Ctrl+b then d to come back here.\n")
+        choice = input("  Choose: ").strip().lower()
+        if choice == "n":
+            start(time.strftime("claude-%H%M%S"), WORK)
+        elif choice == "r":
+            reopen()
+        elif choice.startswith("x"):
+            row = pick(choice[1:].strip(), rows)
+            if row and row[2] and input(f"  Close '{row[0]}' ({row[1]})? [y/N] ").strip().lower() == "y":
+                subprocess.run(["tmux", "kill-session", "-t", "=" + row[2]])
+        else:
+            row = pick(choice, rows)
+            if row and row[2]:
+                attach(row[2])
+
+
+if __name__ == "__main__":
+    if sys.argv[1:2] == ["--images"]:
+        sys.exit(images(*sys.argv[2:3]))
+    try:
+        main()
+    except (KeyboardInterrupt, EOFError):
+        print()
