@@ -11,7 +11,7 @@ Contiene lo necesario para pasar de una máquina vacía a esto:
 - Control remoto desde la app de Claude o [claude.ai/code](https://claude.ai/code).
 - Un comando para volver al panel original de Proxmox.
 
-No incluye la ISO de Proxmox (pesa demasiado para un repo), ni contraseñas, ni tus contenedores.
+Incluye también la ISO de Proxmox VE 9.3, guardada con Git LFS. No incluye contraseñas ni tus contenedores.
 
 ## Contenido
 
@@ -20,6 +20,7 @@ No incluye la ISO de Proxmox (pesa demasiado para un repo), ni contraseñas, ni 
 | `1-proxmox.sh` | Repositorios sin suscripción, actualización completa y herramientas (Node, npm, Python, git, tmux, curl) |
 | `2-claude.sh` | Usuario `claude`, Claude Code, plugins, carpeta de trabajo, arranque automático y pestaña |
 | `CLAUDE.md` | Instrucciones que Claude leerá en ese servidor |
+| `iso/` | ISO oficial de Proxmox VE 9.3-1 (1,8 GB, Intel/AMD) y su SHA256 |
 | `claude-panel/` | La pestaña: selector, parche del panel, instalador y restauración |
 
 ## Qué necesitas
@@ -32,17 +33,24 @@ No incluye la ISO de Proxmox (pesa demasiado para un repo), ni contraseñas, ni 
 
 ## 1. Preparar el pendrive
 
-1. Descarga la ISO de **Proxmox VE 9** en <https://www.proxmox.com/en/downloads>. Este repo se preparó con la versión 9.3.
-2. Comprueba que el SHA256 coincide con el de la página:
-   - Windows (PowerShell): `Get-FileHash .\proxmox-ve_9.3-1.iso`
-   - Linux: `sha256sum proxmox-ve_9.3-1.iso`
+1. Consigue la ISO. Elige una opción:
+   - **De este repo:** necesitas [Git LFS](https://git-lfs.com) en tu ordenador.
+     ```bash
+     git lfs install
+     git clone https://github.com/TU-USUARIO/server-boot.git
+     ```
+     Debe quedar `iso/proxmox-ve_9.3-1.iso` con 1,8 GB. Si pesa menos de 1 KB, falta Git LFS: instálalo y ejecuta `git lfs pull`. El botón **Download ZIP** de GitHub normalmente no incluye la ISO.
+   - **De la web oficial**, si quieres una versión más nueva: <https://www.proxmox.com/en/downloads>
+2. Comprueba que el SHA256 coincide con `iso/proxmox-ve_9.3-1.iso.sha256`, o con el de la web si la descargaste de ahí:
+   - Windows (PowerShell): `Get-FileHash .\iso\proxmox-ve_9.3-1.iso`
+   - Linux: `cd iso && sha256sum -c proxmox-ve_9.3-1.iso.sha256`
 3. Graba la ISO con [Etcher](https://etcher.io), o con [Rufus](https://rufus.ie) en modo **DD**. **Esto borra el pendrive.**
 
 ### Cómo llevar este repo
 
-- **Con internet (recomendado):** no hace falta llevarlo. Se descarga en el paso 3.
+- **Con internet (recomendado):** no hace falta llevarlo. Se descarga en el paso 3, sin la ISO, porque el servidor nuevo no tiene Git LFS.
 - **En un segundo pendrive** (FAT32 o exFAT): copia la carpeta `server-boot`.
-- **Todo en un solo pendrive:** usa [Ventoy](https://www.ventoy.net) y copia dentro la ISO y la carpeta. Arranca la ISO en **modo normal**, no en modo GRUB2: hay informes de que ese modo deja Proxmox sin arrancar después de instalarlo (ver [Problemas](#problemas)).
+- **Todo en un solo pendrive:** usa [Ventoy](https://www.ventoy.net) y copia dentro la carpeta `server-boot`, que ya contiene la ISO. Arranca la ISO en **modo normal**, no en modo GRUB2: hay informes de que ese modo deja Proxmox sin arrancar después de instalarlo (ver [Problemas](#problemas)).
 
 Aunque lleves el repo en un pendrive, los scripts necesitan internet para descargar los paquetes y Claude.
 
@@ -183,6 +191,8 @@ python3 -m venv .venv
 ```
 
 **Tus aplicaciones.** Instálalas en contenedores, no en el propio Proxmox. Así un fallo no afecta a todo el servidor.
+
+**Cambiar la ISO por una más nueva.** Pon la ISO y su `.sha256` en `iso/`, borra las anteriores y cambia la versión en este README. GitHub guarda también las versiones antiguas, y cada una ocupa espacio de Git LFS. El límite por archivo en cuentas Free y Pro es de 2 GB.
 
 **Arranque de contenedores.** Para que un contenedor se encienda con el servidor, activa **contenedor → Options → Start at boot**.
 
