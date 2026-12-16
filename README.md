@@ -42,8 +42,6 @@ Esta parte instala un Proxmox normal. No incluye nada de Claude.
    Este repo se preparó con la 9.3-1 para Intel/AMD: `cc4fc97b9ac3a5712ad5b665195753571923a18e11f5c2ebb113fdc29a50bd36`
 3. Graba la ISO con [Etcher](https://etcher.io), o con [Rufus](https://rufus.ie) en modo **DD**. **Esto borra el pendrive.**
 
-**Si quieres llevar también este repo:** cópialo en un segundo pendrive (FAT32 o exFAT). Para tenerlo todo en uno solo, usa [Ventoy](https://www.ventoy.net) y arranca la ISO en **modo normal**, no en modo GRUB2: hay informes de que ese modo deja Proxmox sin arrancar después de instalarlo. Los scripts necesitan internet de todas formas.
-
 ## A2. Instalar Proxmox
 
 > **Atención:** el instalador borra por completo el disco que elijas. Antes, copia lo que quieras conservar y desconecta los discos que no quieras tocar.
@@ -67,32 +65,13 @@ Esta parte instala un Proxmox normal. No incluye nada de Claude.
 8. Desde otro ordenador abre `https://IP-DEL-SERVIDOR:8006`. El aviso de certificado es normal en una instalación nueva.
 9. Entra con usuario `root` y *Realm* **Linux PAM standard authentication**. El aviso de "No valid subscription" también es normal.
 
-## A3. Copiar este repo al servidor
+## A3. Configurar y actualizar Proxmox
 
-En el panel, abre **tu nodo → Shell**. Elige una opción.
-
-**Desde internet**:
+En **tu nodo → Shell**:
 
 ```bash
-apt-get update; apt-get install -y git
-git clone https://github.com/CarlosRolan/server-boot.git /root/server-boot
-```
-
-En una instalación nueva, `apt-get update` dará errores 401 de `enterprise.proxmox.com`. Es normal: el paso A4 lo arregla.
-
-**Desde un pendrive:**
-
-```bash
-lsblk                        # busca tu pendrive, por ejemplo sdb1
-mount /dev/sdb1 /mnt
-cp -r /mnt/server-boot /root/
-umount /mnt
-```
-
-## A4. Configurar y actualizar Proxmox
-
-```bash
-bash /root/server-boot/1-proxmox.sh
+wget -qO- https://github.com/CarlosRolan/server-boot/archive/refs/heads/main.tar.gz | tar xz -C /root
+bash /root/server-boot-main/1-proxmox.sh
 ```
 
 ### Qué hace: usar Proxmox sin suscripción
@@ -150,7 +129,7 @@ reboot
 
 Con esto tienes un Proxmox completo y actualizado. La parte B es opcional.
 
-## A5. Mantenimiento de Proxmox
+## A4. Mantenimiento de Proxmox
 
 **Actualizar Proxmox.** Usa `full-upgrade`, nunca `upgrade`: en Proxmox puede dejar paquetes a medias.
 
@@ -167,12 +146,11 @@ python3 -m venv .venv
 
 **Mover el servidor a otra red.** La IP es fija. Antes de moverlo, cambia `address` y `gateway` en `/etc/network/interfaces` y la IP en `/etc/hosts`. Si no, necesitarás pantalla y teclado.
 
-## A6. Problemas de Proxmox
+## A5. Problemas de Proxmox
 
 | Problema | Solución |
 |---|---|
 | `401 Unauthorized` en `apt update` | Ejecuta `1-proxmox.sh`: desactiva los repositorios de pago |
-| *Kernel panic* tras instalar con Ventoy | Arranca en modo de recuperación y quita `rdinit=/vtoy/vtoy` de `/boot/grub/grub.cfg`. [Más información](https://forum.proxmox.com/threads/proxmox-ve-9-0-1-install-via-ventoy-kernel-panic.174830/) |
 
 ---
 
@@ -200,7 +178,6 @@ Añade [Claude Code](https://code.claude.com/docs) a un Proxmox VE 9 ya instalad
 - Proxmox VE 9. El instalador se detiene sin cambiar el panel si tu versión no es compatible.
 - Una cuenta de Claude con acceso a Claude Code.
 - Entrar en el panel como `root` (PAM).
-- Este repo en `/root/server-boot`. Si no lo tienes, sigue el paso [A3](#a3-copiar-este-repo-al-servidor).
 - Las herramientas. Si hiciste la parte A, ya las tienes. Si no:
 
 ```bash
@@ -213,7 +190,8 @@ apt install --no-install-recommends curl git tmux nodejs python3 cron
 En **tu nodo → Shell**:
 
 ```bash
-bash /root/server-boot/2-claude.sh
+wget -qO- https://github.com/CarlosRolan/server-boot/archive/refs/heads/main.tar.gz | tar xz -C /root
+bash /root/server-boot-main/2-claude.sh
 ```
 
 El script hace esto:
