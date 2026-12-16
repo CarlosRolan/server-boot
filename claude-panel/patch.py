@@ -26,7 +26,7 @@ JS_BLOCK = r"""
                 panel
                     .down('#name')
                     .setText(
-                        file ? `${Ext.htmlEncode(file.name)} (${pos + 1}/${files.length})` : 'Sin imágenes',
+                        file ? `${Ext.htmlEncode(file.name)} (${pos + 1}/${files.length})` : 'No images',
                     );
                 if (key(file) === shown) {
                     return;
@@ -84,18 +84,18 @@ JS_BLOCK = r"""
                         xtype: 'panel',
                         region: 'east',
                         itemId: 'claudeImages',
-                        title: 'Imágenes',
+                        title: 'Images',
                         width: '40%',
                         split: true,
                         collapsible: true,
                         layout: 'fit',
                         items: [{ xtype: 'image', alt: '', style: { 'object-fit': 'contain' } }],
                         bbar: [
-                            { itemId: 'newer', iconCls: 'fa fa-chevron-left', tooltip: 'Más nueva', handler: move(-1) },
+                            { itemId: 'newer', iconCls: 'fa fa-chevron-left', tooltip: 'Newer', handler: move(-1) },
                             '->',
                             { xtype: 'tbtext', itemId: 'name', text: '' },
                             '->',
-                            { itemId: 'older', iconCls: 'fa fa-chevron-right', tooltip: 'Más antigua', handler: move(1) },
+                            { itemId: 'older', iconCls: 'fa fa-chevron-right', tooltip: 'Older', handler: move(1) },
                         ],
                         listeners: {
                             boxready: function (panel) {

@@ -1,27 +1,27 @@
 #!/bin/bash
-# Paso 2: usuario claude, Claude Code, arranque automatico y pestana en el panel. Ejecutar como root tras reiniciar.
-# Se puede repetir: no borra chats, archivos ni ajustes.
+# Step 2: claude user, Claude Code, start at boot and the panel tab. Run as root after restarting.
+# Safe to repeat: it does not delete chats, files or settings.
 set -euo pipefail
 cd "$(dirname "$(readlink -f "$0")")"
-[[ $EUID == 0 ]] || { echo "Ejecuta esto como root."; exit 1; }
+[[ $EUID == 0 ]] || { echo "Run this as root."; exit 1; }
 for c in pveversion curl git tmux node python3 crontab; do
-    command -v "$c" >/dev/null || { echo "Falta $c. Ejecuta antes 1-proxmox.sh"; exit 1; }
+    command -v "$c" >/dev/null || { echo "$c is missing. Run 1-proxmox.sh first"; exit 1; }
 done
 
 H=/home/claude
 CLAUDE=$H/.local/bin/claude
 
-echo "== Usuario claude (sin contrasena y sin sudo)"
+echo "== User claude (no password, no sudo)"
 id claude >/dev/null 2>&1 || adduser --disabled-password --comment "Claude Code" claude
 
 echo "== Claude Code"
 [[ -x $CLAUDE ]] || su - claude -c 'curl -fsSL https://claude.ai/install.sh | bash'
-[[ -x $CLAUDE ]] || { echo "Claude Code no se ha instalado."; exit 1; }
+[[ -x $CLAUDE ]] || { echo "Claude Code was not installed."; exit 1; }
 
-echo "== Carpeta de trabajo"
+echo "== Work folder"
 install -d -o claude -g claude "$H/servidor" "$H/servidor/imagenes"
 
-echo "== Arranque automatico"
+echo "== Start at boot"
 cron=$(crontab -u claude -l 2>/dev/null || true)
 if [[ $cron != *"tmux new-session -d -s claude "* ]]; then
     name=$(hostname -s)
@@ -31,11 +31,11 @@ if [[ $cron != *"tmux new-session -d -s claude "* ]]; then
     } | crontab -u claude -
 fi
 
-echo "== Pestana Claude Code"
-# Copia de root: el usuario claude no puede cambiar lo que root ejecuta.
+echo "== Claude Code tab"
+# Root's own copy: user claude cannot change what root runs.
 install -d -o root -g root /opt/claude-panel
 install -m 644 -o root -g root claude-panel/* /opt/claude-panel/
 bash /opt/claude-panel/install.sh
 
 echo
-echo "Paso 2 terminado. Recarga Proxmox con Ctrl+Shift+R y abre la pestana Claude Code."
+echo "Step 2 done. Reload Proxmox with Ctrl+Shift+R and open the Claude Code tab."

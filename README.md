@@ -1,34 +1,36 @@
 # server-boot
 
-Punto de partida para montar un servidor **Proxmox VE 9** con **Claude Code** integrado en el panel web.
+**English** · [Español](README.es.md)
 
-> Proyecto personal, **no oficial**. No está afiliado a Proxmox ni a Anthropic. Modifica dos archivos del panel web de Proxmox; guarda antes los originales y se puede deshacer con un comando. Úsalo bajo tu responsabilidad.
+A starting point for a **Proxmox VE 9** server with **Claude Code** built into the web panel.
 
-El repo tiene **dos partes independientes**:
+> Personal, **unofficial** project. Not affiliated with Proxmox or Anthropic. It modifies two files of the Proxmox web panel; it saves the originals first, and one command undoes it. Use it at your own risk.
 
-| | Qué es | Para quién |
+The repo has **two independent parts**:
+
+| | What it is | Who it is for |
 |---|---|---|
-| **[Parte A](#parte-a-instalar-proxmox)** | Instalación básica de Proxmox VE 9, sin suscripción | Tienes una máquina vacía |
-| **[Parte B](#parte-b-pestaña-claude-code)** | Claude Code y su pestaña en el panel web | Ya tienes Proxmox VE 9 funcionando |
+| **[Part A](#part-a-install-proxmox)** | Basic Proxmox VE 9 installation, no subscription | You have an empty machine |
+| **[Part B](#part-b-claude-code-tab)** | Claude Code and its tab in the web panel | You already have Proxmox VE 9 running |
 
-Si ya tienes Proxmox, ve directo a la parte B.
+If you already have Proxmox, go straight to part B.
 
-| Archivo | Parte | Qué hace |
+| File | Part | What it does |
 |---|---|---|
-| `1-proxmox.sh` | A | Repositorios sin suscripción, actualización completa y herramientas (Node, npm, Python, git, tmux, curl) |
-| `2-claude.sh` | B | Usuario `claude`, Claude Code, carpeta de trabajo, arranque automático y pestaña |
-| `claude-panel/` | B | La pestaña: selector, parche del panel, instalador y restauración |
+| `1-proxmox.sh` | A | No-subscription repositories, full upgrade and tools (Node, npm, Python, git, tmux, curl) |
+| `2-claude.sh` | B | `claude` user, Claude Code, work folder, start at boot and the tab |
+| `claude-panel/` | B | The tab: session picker, panel patch, installer and restore script |
 
-## Importante: hay que ejecutar los scripts
+## Important: you must run the scripts
 
-Instalar Proxmox **no** añade la pestaña Claude Code. Para tenerla, después de instalar Proxmox hay que ejecutar los scripts de este repo, como `root`, en la Shell de Proxmox (**tu nodo → Shell**):
+Installing Proxmox does **not** add the Claude Code tab. To get it, after installing Proxmox, run the scripts in this repo as `root` in the Proxmox Shell (**your node → Shell**):
 
-1. `1-proxmox.sh` prepara y actualiza Proxmox. Si ya tienes el tuyo actualizado, puedes saltártelo e instalar solo las [herramientas necesarias](#b1-requisitos).
-2. `2-claude.sh` instala Claude Code y crea la pestaña. **Sin este script no hay pestaña.**
+1. `1-proxmox.sh` prepares and updates Proxmox. If yours is already up to date, you can skip it and install only the [required tools](#b1-requirements).
+2. `2-claude.sh` installs Claude Code and creates the tab. **Without this script there is no tab.**
 
-Pasa los archivos a tu servidor como prefieras: descarga directa, `git`, `scp`, un USB… Copia **la carpeta completa**, porque `2-claude.sh` necesita `claude-panel/`.
+Copy the files to your server however you like: direct download, `git`, `scp`, a USB drive… Copy **the whole folder**, because `2-claude.sh` needs `claude-panel/`.
 
-La forma más rápida es descargarlos desde la propia Shell. Quedan en `/root/server-boot-main`, la ruta que usan los ejemplos de esta guía:
+The quickest way is to download them from the Shell itself. They end up in `/root/server-boot-main`, the path used by the examples in this guide:
 
 ```bash
 wget -qO- https://github.com/CarlosRolan/server-boot/archive/refs/heads/main.tar.gz | tar xz -C /root
@@ -36,76 +38,76 @@ wget -qO- https://github.com/CarlosRolan/server-boot/archive/refs/heads/main.tar
 
 ---
 
-# Parte A: instalar Proxmox
+# Part A: install Proxmox
 
-Esta parte instala un Proxmox normal. No incluye nada de Claude.
+This part installs a regular Proxmox. It includes nothing from Claude.
 
-**Necesitas:**
+**You need:**
 
-- Un equipo de 64 bits (Intel o AMD) con virtualización activada en la BIOS (Intel VT-x o AMD-V).
-- 8 GB de RAM o más recomendados, y un disco que se pueda **borrar entero**.
-- Conexión por cable a la red e internet.
-- Un pendrive.
+- A 64-bit machine (Intel or AMD) with virtualization enabled in the BIOS (Intel VT-x or AMD-V).
+- 8 GB of RAM or more recommended, and a disk that can be **completely erased**.
+- A wired network connection with internet access.
+- A USB drive.
 
-## A1. Preparar el pendrive
+## A1. Prepare the USB drive
 
-1. Descarga la ISO de **Proxmox VE 9** de la web oficial: <https://www.proxmox.com/en/downloads>
-2. Comprueba que su SHA256 coincide con el de la web:
+1. Download the **Proxmox VE 9** ISO from the official site: <https://www.proxmox.com/en/downloads>
+2. Check that its SHA256 matches the one on the site:
    - Windows (PowerShell): `Get-FileHash .\proxmox-ve_9.3-1.iso`
    - Linux: `sha256sum proxmox-ve_9.3-1.iso`
 
-   Este repo se preparó con la 9.3-1 para Intel/AMD: `cc4fc97b9ac3a5712ad5b665195753571923a18e11f5c2ebb113fdc29a50bd36`
-3. Graba la ISO con [Etcher](https://etcher.io), o con [Rufus](https://rufus.ie) en modo **DD**. **Esto borra el pendrive.**
+   This repo was prepared with 9.3-1 for Intel/AMD: `cc4fc97b9ac3a5712ad5b665195753571923a18e11f5c2ebb113fdc29a50bd36`
+3. Write the ISO with [Etcher](https://etcher.io), or with [Rufus](https://rufus.ie) in **DD** mode. **This erases the USB drive.**
 
-## A2. Instalar Proxmox
+## A2. Install Proxmox
 
-> **Atención:** el instalador borra por completo el disco que elijas. Antes, copia lo que quieras conservar y desconecta los discos que no quieras tocar.
+> **Warning:** the installer completely erases the disk you choose. Copy anything you want to keep first, and disconnect any disk you do not want touched.
 
-1. Conecta el pendrive y arranca desde él (suele ser F2, F8, F11, F12 o Supr al encender).
-2. Elige **Install Proxmox VE (Graphical)**.
-3. Acepta la licencia y elige el **disco de destino**.
-4. Indica país, zona horaria y teclado.
-5. Pon una **contraseña de root** fuerte y un correo.
-6. Configura la red:
+1. Plug in the USB drive and boot from it (usually F2, F8, F11, F12 or Del at power-on).
+2. Choose **Install Proxmox VE (Graphical)**.
+3. Accept the license and choose the **target disk**.
+4. Set the country, time zone and keyboard.
+5. Set a strong **root password** and an email address.
+6. Set up the network:
 
-   | Campo | Ejemplo |
+   | Field | Example |
    |---|---|
-   | Management interface | La tarjeta que tiene el cable |
-   | Hostname (FQDN) | `mi-servidor.local` |
-   | IP address (CIDR) | `192.168.1.10/24`, una IP libre de tu red |
-   | Gateway | `192.168.1.1`, normalmente tu router |
+   | Management interface | The network card with the cable |
+   | Hostname (FQDN) | `my-server.local` |
+   | IP address (CIDR) | `192.168.1.10/24`, a free IP on your network |
+   | Gateway | `192.168.1.1`, usually your router |
    | DNS server | `192.168.1.1` |
 
-7. Revisa el resumen, instala, retira el pendrive y deja que reinicie.
-8. Desde otro ordenador abre `https://IP-DEL-SERVIDOR:8006`. El aviso de certificado es normal en una instalación nueva.
-9. Entra con usuario `root` y *Realm* **Linux PAM standard authentication**. El aviso de "No valid subscription" también es normal.
+7. Check the summary, install, remove the USB drive and let it restart.
+8. From another computer, open `https://SERVER-IP:8006`. The certificate warning is normal on a new installation.
+9. Sign in as `root` with the *Realm* **Linux PAM standard authentication**. The "No valid subscription" notice is also normal.
 
-## A3. Configurar y actualizar Proxmox
+## A3. Configure and update Proxmox
 
-Con los [scripts ya en tu servidor](#importante-hay-que-ejecutar-los-scripts), en **tu nodo → Shell**:
+With the [scripts on your server](#important-you-must-run-the-scripts), in **your node → Shell**:
 
 ```bash
 bash /root/server-boot-main/1-proxmox.sh
 ```
 
-### Qué hace: usar Proxmox sin suscripción
+### What it does: use Proxmox without a subscription
 
-Proxmox es gratuito, pero recién instalado busca las actualizaciones en sus repositorios de pago. Sin suscripción, `apt update` falla con `401 Unauthorized` y Proxmox no se actualiza.
+Proxmox is free, but a fresh installation looks for updates in its paid repositories. Without a subscription, `apt update` fails with `401 Unauthorized` and Proxmox does not update.
 
-| Repositorio | Suscripción | El script lo deja |
+| Repository | Subscription | The script leaves it |
 |---|---|---|
-| `pve-enterprise` | Sí | Desactivado |
-| `ceph` (enterprise) | Sí | Desactivado |
-| `pve-no-subscription` | No | Activado |
+| `pve-enterprise` | Yes | Disabled |
+| `ceph` (enterprise) | Yes | Disabled |
+| `pve-no-subscription` | No | Enabled |
 
-El repositorio gratuito recibe los paquetes con menos pruebas que el de pago. Es lo habitual en servidores domésticos. El aviso de "No valid subscription" al entrar en el panel seguirá saliendo: es normal. Si tienes una suscripción activa, el script no cambia los repositorios.
+Packages in the free repository get less testing than in the paid one. It is the usual choice for home servers. The "No valid subscription" notice will still appear when you sign in: that is normal. If you have an active subscription, the script leaves the repositories unchanged.
 
-Después actualiza todo con `full-upgrade` e instala las herramientas.
+It then updates everything with `full-upgrade` and installs the tools.
 
 <details>
-<summary>Hacer el cambio de repositorios a mano</summary>
+<summary>Change the repositories by hand</summary>
 
-Solo si no usas el script. Ejecuta esto como root en Proxmox VE 9:
+Only if you do not use the script. Run this as root on Proxmox VE 9:
 
 ```bash
 cd /etc/apt/sources.list.d
@@ -121,173 +123,176 @@ apt update
 apt full-upgrade
 ```
 
-`apt update` debe terminar sin errores 401. Si `full-upgrade` pregunta por `pve-enterprise.sources`, pulsa **N** para conservar tu versión.
+`apt update` should finish without 401 errors. If `full-upgrade` asks about `pve-enterprise.sources`, press **N** to keep your version.
 
 </details>
 
-### Durante la actualización
+### During the upgrade
 
-Antes de confirmar la actualización, mira la lista de paquetes que se van a quitar. Si aparece `proxmox-ve`, responde **n** y no sigas.
+Before you confirm the upgrade, check the list of packages to be removed. If it includes `proxmox-ve`, answer **n** and stop.
 
-Comprueba las herramientas:
+Check the tools:
 
 ```bash
 node -v; npm -v; python3 --version; git --version
 ```
 
-Cuando termine:
+When it is done:
 
 ```bash
 reboot
 ```
 
-Con esto tienes un Proxmox completo y actualizado. La parte B es opcional.
+You now have a complete, up-to-date Proxmox. Part B is optional.
 
-## A4. Mantenimiento de Proxmox
+## A4. Proxmox maintenance
 
-**Actualizar Proxmox.** Usa `full-upgrade`, nunca `upgrade`: en Proxmox puede dejar paquetes a medias.
+**Update Proxmox.** Use `full-upgrade`, never `upgrade`: on Proxmox it can leave packages half updated.
 
 ```bash
 apt update && apt full-upgrade
 ```
 
-**Librerías de Python.** El comando es `python3`. Debian no deja instalar librerías con `pip` en todo el sistema, para no romperlo. Usa un entorno por proyecto:
+**Python libraries.** The command is `python3`. Debian does not let `pip` install libraries system-wide, to avoid breaking the system. Use one environment per project:
 
 ```bash
 python3 -m venv .venv
-.venv/bin/pip install NOMBRE
+.venv/bin/pip install NAME
 ```
 
-**Mover el servidor a otra red.** La IP es fija. Antes de moverlo, cambia `address` y `gateway` en `/etc/network/interfaces` y la IP en `/etc/hosts`. Si no, necesitarás pantalla y teclado.
+**Move the server to another network.** The IP is fixed. Before moving it, change `address` and `gateway` in `/etc/network/interfaces` and the IP in `/etc/hosts`. Otherwise you will need a screen and keyboard.
 
-## A5. Problemas de Proxmox
+## A5. Proxmox problems
 
-| Problema | Solución |
+| Problem | Solution |
 |---|---|
-| `401 Unauthorized` en `apt update` | Ejecuta `1-proxmox.sh`: desactiva los repositorios de pago |
+| `401 Unauthorized` in `apt update` | Run `1-proxmox.sh`: it disables the paid repositories |
 
 ---
 
-# Parte B: pestaña Claude Code
+# Part B: Claude Code tab
 
-Añade [Claude Code](https://code.claude.com/docs) a un Proxmox VE 9 ya instalado:
+Adds [Claude Code](https://code.claude.com/docs) to an existing Proxmox VE 9:
 
-- Claude Code **en el propio servidor**, con un usuario aparte y sin root.
-- Una pestaña **Claude Code** en el panel, con selector de sesiones y visor de imágenes.
-- Control remoto desde la app de Claude o [claude.ai/code](https://claude.ai/code).
-- Un comando para volver al panel original de Proxmox.
+- Claude Code **on the server itself**, with a separate user and no root.
+- A **Claude Code** tab in the panel, with a session picker and an image viewer.
+- Remote control from the Claude app or [claude.ai/code](https://claude.ai/code).
+- One command to go back to the original Proxmox panel.
 
 ```text
 ┌──────────────┬───────────────────────────┬─────────────────────┐
-│ Search       │                           │ Imágenes            │
-│ Claude Code ◄│   Terminal de Claude      │ ┌─────────────────┐ │
-│ Summary      │                           │ │   imagen.png    │ │
+│ Search       │                           │ Images              │
+│ Claude Code ◄│   Claude terminal         │ ┌─────────────────┐ │
+│ Summary      │                           │ │   image.png     │ │
 │ Notes        │                           │ └─────────────────┘ │
-│ Shell        │                           │  <   imagen.png   > │
+│ Shell        │                           │  <   image.png    > │
 └──────────────┴───────────────────────────┴─────────────────────┘
 ```
 
-## B1. Requisitos
+## B1. Requirements
 
-- Proxmox VE 9. El instalador se detiene sin cambiar el panel si tu versión no es compatible.
-- Una cuenta de Claude con acceso a Claude Code.
-- Entrar en el panel como `root` (PAM).
-- Las herramientas. Si hiciste la parte A, ya las tienes. Si no:
+- Proxmox VE 9. If your version is not compatible, the installer stops without changing the panel.
+- A Claude account with access to Claude Code.
+- Signing in to the panel as `root` (PAM).
+- The tools. If you did part A, you already have them. If not:
 
 ```bash
 apt update
 apt install --no-install-recommends curl git tmux nodejs python3 cron
 ```
 
-## B2. Instalar
+## B2. Install
 
-Con los [scripts ya en tu servidor](#importante-hay-que-ejecutar-los-scripts), en **tu nodo → Shell**:
+With the [scripts on your server](#important-you-must-run-the-scripts), in **your node → Shell**:
 
 ```bash
 bash /root/server-boot-main/2-claude.sh
 ```
 
-El script hace esto:
+The script does this:
 
-1. Crea el usuario `claude`, sin contraseña y sin `sudo`.
-2. Instala Claude Code para ese usuario con el instalador oficial.
-3. Crea `/home/claude/servidor`, donde empiezan los chats y se guardan los archivos.
-4. Programa el arranque de Claude al encender el servidor.
-5. Guarda una copia de los archivos originales del panel y añade la pestaña.
+1. Creates the `claude` user, with no password and no `sudo`.
+2. Installs Claude Code for that user with the official installer.
+3. Creates `/home/claude/servidor`, where chats start and files are saved.
+4. Sets Claude to start when the server boots.
+5. Saves a copy of the original panel files and adds the tab.
 
-## B3. Primer uso
+## B3. First use
 
-1. Recarga Proxmox con **Ctrl+Shift+R**.
-2. Entra como `root` y abre **tu nodo → Claude Code**.
-3. Pulsa `n` para crear una sesión.
-4. Inicia sesión con tu cuenta de Claude: abre en tu navegador el enlace que aparece y pega el código.
-5. A la pregunta sobre la carpeta, elige **Yes, I trust this folder**.
-6. Abre [claude.ai/code](https://claude.ai/code) o la app: la sesión debe aparecer ahí.
+1. Reload Proxmox with **Ctrl+Shift+R**.
+2. Sign in as `root` and open **your node → Claude Code**.
+3. Press `n` to create a session.
+4. Sign in with your Claude account: open the link shown in your browser and paste the code.
+5. When asked about the folder, choose **Yes, I trust this folder**.
+6. Open [claude.ai/code](https://claude.ai/code) or the app: the session should appear there.
 
-## B4. Uso diario
+## B4. Daily use
 
-| Tecla | Acción |
+Type the option and press Enter:
+
+| Option | Action |
 |---|---|
-| Número | Entrar en una sesión abierta |
-| `n` | Chat nuevo |
-| `r` | Abrir un chat guardado. Si ya está abierto, entra en su sesión |
-| `x 2` | Cerrar la sesión 2. El chat queda guardado |
-| `Ctrl+b` y luego `d` | Volver a la lista sin cerrar la sesión |
+| Number | Enter an open session |
+| `n` | New chat |
+| `r` | Open a saved chat. If it is already open, go to its session |
+| `x 2` | Close session 2. The chat stays saved |
 
-- Cerrar la pestaña o el navegador **no** cierra Claude.
-- Un chat debe tener una sola sesión. Si ves `DUPLICATE`, cierra las que sobren.
-- El visor de la derecha muestra las imágenes de `/home/claude/servidor/imagenes` (PNG, JPG, GIF o WebP, hasta 5 MB, sin tildes ni ñ en el nombre). Pide a Claude que guarde ahí lo que quieras ver.
+Inside a session, press `Ctrl+b` and then `d` to go back to the list without closing it.
 
-## B5. Mantenimiento de la pestaña
+- Closing the tab or the browser does **not** close Claude.
+- Each chat should have only one session. If you see `DUPLICATE`, close the extra ones.
+- The viewer on the right shows the images in `/home/claude/servidor/imagenes` (PNG, JPG, GIF or WebP, up to 5 MB, no accented letters in the name). Ask Claude to save there whatever you want to see.
 
-**Si la pestaña desaparece tras actualizar,** vuelve a instalarla:
+## B5. Tab maintenance
+
+**If the tab disappears after an update,** install it again:
 
 ```bash
 bash /opt/claude-panel/install.sh
 ```
 
-Si Proxmox ha cambiado esa parte del panel, el instalador se detiene sin tocar nada y habrá que adaptar `claude-panel/patch.py`.
+If Proxmox has changed that part of the panel, the installer stops without touching anything, and `claude-panel/patch.py` will need to be adapted.
 
-**Volver al panel original de Proxmox:**
+**Go back to the original Proxmox panel:**
 
 ```bash
 proxmox-web-restore
 ```
 
-Solo quita la pestaña. No borra chats ni archivos. Si el panel no carga, ejecútalo por SSH o con pantalla y teclado. Si fallara: `apt install --reinstall pve-manager`.
+It only removes the tab. It does not delete chats or files. If the panel does not load, run it over SSH or with a screen and keyboard. If it fails: `apt install --reinstall pve-manager`.
 
-## B6. Seguridad
+## B6. Security
 
-**Por qué Claude está en el servidor y no en una máquina virtual:** así puede ver el estado real de Proxmox y ayudarte a administrarlo. A cambio, no tiene el aislamiento de una máquina virtual.
+**Why Claude runs on the server and not in a virtual machine:** this way it can see the real state of the server and help you manage it. In exchange, it does not have the isolation of a virtual machine.
 
-**Por eso usa un usuario aparte:**
+**That is why it uses a separate user:**
 
-- `claude` no tiene contraseña ni `sudo`. No puede cambiar el sistema ni administrar Proxmox.
-- Lo que necesite root te lo da como comando, y tú decides si lo ejecutas en la Shell. Léelo antes.
-- Los scripts que ejecuta root están en `/opt/claude-panel`, donde `claude` no puede escribir.
-- Solo `root@pam` ve la pestaña y las imágenes.
+- `claude` has no password and no `sudo`. It cannot change the system or manage Proxmox.
+- Anything that needs root is given to you as a command, and you decide whether to run it in the Shell. Read it first.
+- The scripts that root runs are in `/opt/claude-panel`, where `claude` cannot write.
+- Only `root@pam` can see the tab and the images.
 
-**No abras el puerto 8006 a internet.** Para entrar desde fuera, usa una VPN. Remote Control no necesita abrir puertos.
+**Do not open port 8006 to the internet.** To connect from outside, use a VPN. Remote Control does not need open ports.
 
-**No publiques** `/home/claude/.claude`: contiene tus chats y tu acceso a Claude.
+**Do not publish** `/home/claude/.claude`: it contains your chats and your Claude sign-in.
 
-## B7. Problemas de la pestaña
+## B7. Tab problems
 
-| Problema | Solución |
+| Problem | Solution |
 |---|---|
-| La pestaña no aparece | Recarga con **Ctrl+Shift+R** y entra como `root` (PAM) |
-| `Proxmox code has changed, nothing changed` | Tu versión de Proxmox es distinta. El panel sigue intacto |
-| Una sesión sale como `waiting` | Espera una respuesta. Entra con su número y contesta |
-| La sesión no sale en la app | Entra en ella y escribe `/remote-control` |
+| The tab does not appear | Reload with **Ctrl+Shift+R** and sign in as `root` (PAM) |
+| `Proxmox code has changed, nothing changed` | Your Proxmox version is different. The panel is untouched |
+| A session shows as `waiting` | It is waiting for an answer. Enter it by its number and reply |
+| The session is not in the app | Enter it and type `/remote-control` |
 
 ---
 
-## Probado con
+## Tested with
 
-- Proxmox VE 9.3.1 (Debian 13) y Claude Code 2.1.348, en diciembre de 2026.
-- La pestaña funciona en un servidor real. Los dos scripts se han probado de principio a fin en un Debian 13 limpio y aislado, pero **todavía no en una instalación nueva desde la ISO**.
-- Pruebas del selector: `python3 claude-panel/test_panel.py`
+- Proxmox VE 9.3.1 (Debian 13) and Claude Code 2.1.348, in December 2026.
+- The tab works on a real server. Both scripts were tested end to end on a clean, isolated Debian 13, but **not yet on a new installation from the ISO**.
+- Session picker tests: `python3 claude-panel/test_panel.py`
 
-## Licencia
+## License
 
-[AGPL-3.0](LICENSE), la misma que usa Proxmox VE. Proxmox es una marca de Proxmox Server Solutions GmbH, y Claude, de Anthropic.
+[AGPL-3.0](LICENSE), the same one Proxmox VE uses. Proxmox is a trademark of Proxmox Server Solutions GmbH, and Claude of Anthropic.
