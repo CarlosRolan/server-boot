@@ -28,7 +28,7 @@ apt-get update
 # full-upgrade, nunca upgrade: en Proxmox, upgrade deja paquetes a medias.
 # confold conserva los repositorios que acabamos de configurar.
 apt-get -o Dpkg::Options::=--force-confold full-upgrade
-apt-get install -y --no-install-recommends curl git tmux nodejs npm python3 cron
+apt-get install -y --no-install-recommends curl git tmux nodejs npm python3 python3-pip python3-venv cron
 
 echo
 echo "Paso 1 terminado. Reinicia con: reboot"

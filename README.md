@@ -5,6 +5,7 @@ Punto de partida para montar un servidor **Proxmox VE 9** con **Claude Code** in
 Contiene lo necesario para pasar de una máquina vacía a esto:
 
 - Proxmox actualizado, con los repositorios gratuitos configurados.
+- Herramientas para todo el servidor: Node, npm, Python 3 (con `pip` y entornos virtuales), git, tmux y curl.
 - Claude Code instalado **en el propio servidor**, con un usuario aparte y sin root.
 - Una pestaña **Claude Code** en el panel, con selector de sesiones y visor de imágenes.
 - Control remoto desde la app de Claude o [claude.ai/code](https://claude.ai/code).
@@ -16,7 +17,7 @@ No incluye la ISO de Proxmox (pesa demasiado para un repo), ni contraseñas, ni 
 
 | Archivo | Qué hace |
 |---|---|
-| `1-proxmox.sh` | Repositorios sin suscripción, actualización completa y herramientas (Node, npm, git, tmux) |
+| `1-proxmox.sh` | Repositorios sin suscripción, actualización completa y herramientas (Node, npm, Python, git, tmux, curl) |
 | `2-claude.sh` | Usuario `claude`, Claude Code, plugins, carpeta de trabajo, arranque automático y pestaña |
 | `CLAUDE.md` | Instrucciones que Claude leerá en ese servidor |
 | `claude-panel/` | La pestaña: selector, parche del panel, instalador y restauración |
@@ -98,6 +99,12 @@ bash /root/server-boot/1-proxmox.sh
 
 Antes de confirmar la actualización, mira la lista de paquetes que se van a quitar. Si aparece `proxmox-ve`, responde **n** y no sigas.
 
+Comprueba las herramientas:
+
+```bash
+node -v; npm -v; python3 --version; git --version
+```
+
 Cuando termine:
 
 ```bash
@@ -167,6 +174,15 @@ proxmox-web-restore
 ```
 
 Solo quita la pestaña. No borra chats, archivos ni contenedores. Si el panel no carga, ejecútalo por SSH o con pantalla y teclado. Si fallara: `apt install --reinstall pve-manager`.
+
+**Librerías de Python.** El comando es `python3`. Debian no deja instalar librerías con `pip` en todo el sistema, para no romperlo. Usa un entorno por proyecto:
+
+```bash
+python3 -m venv .venv
+.venv/bin/pip install NOMBRE
+```
+
+**Tus aplicaciones.** Instálalas en contenedores, no en el propio Proxmox. Así un fallo no afecta a todo el servidor.
 
 **Arranque de contenedores.** Para que un contenedor se encienda con el servidor, activa **contenedor → Options → Start at boot**.
 
