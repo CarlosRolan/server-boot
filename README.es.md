@@ -90,9 +90,16 @@ Con los [scripts ya en tu servidor](#importante-hay-que-ejecutar-los-scripts), e
 bash /root/server-boot-main/1-proxmox.sh
 ```
 
-### Qué hace: usar Proxmox sin suscripción
+### Arreglar `401 Unauthorized`: actualizar sin suscripción
 
-Proxmox es gratuito, pero recién instalado busca las actualizaciones en sus repositorios de pago. Sin suscripción, `apt update` falla con `401 Unauthorized` y Proxmox no se actualiza.
+Proxmox es gratuito, pero recién instalado busca las actualizaciones en sus repositorios de pago. Sin suscripción, `apt update` falla y Proxmox no se actualiza:
+
+```text
+Error: Failed to fetch https://enterprise.proxmox.com/debian/pve/dists/trixie/InRelease  401  Unauthorized
+Error: The repository 'https://enterprise.proxmox.com/debian/pve trixie InRelease' is not signed.
+```
+
+**`1-proxmox.sh` lo arregla solo.** Desactiva los repositorios de pago y activa el gratuito:
 
 | Repositorio | Suscripción | El script lo deja |
 |---|---|---|
@@ -104,10 +111,7 @@ El repositorio gratuito recibe los paquetes con menos pruebas que el de pago. Es
 
 Después actualiza todo con `full-upgrade` e instala las herramientas.
 
-<details>
-<summary>Hacer el cambio de repositorios a mano</summary>
-
-Solo si no usas el script. Ejecuta esto como root en Proxmox VE 9:
+**Para arreglarlo a mano,** ejecuta esto como root en Proxmox VE 9:
 
 ```bash
 cd /etc/apt/sources.list.d
@@ -124,8 +128,6 @@ apt full-upgrade
 ```
 
 `apt update` debe terminar sin errores 401. Si `full-upgrade` pregunta por `pve-enterprise.sources`, pulsa **N** para conservar tu versión.
-
-</details>
 
 ### Durante la actualización
 
@@ -166,7 +168,7 @@ python3 -m venv .venv
 
 | Problema | Solución |
 |---|---|
-| `401 Unauthorized` en `apt update` | Ejecuta `1-proxmox.sh`: desactiva los repositorios de pago |
+| `401 Unauthorized` en `apt update` | [Cambia al repositorio gratuito](#arreglar-401-unauthorized-actualizar-sin-suscripción). `1-proxmox.sh` lo hace solo |
 
 ---
 

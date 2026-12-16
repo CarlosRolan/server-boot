@@ -90,9 +90,16 @@ With the [scripts on your server](#important-you-must-run-the-scripts), in **you
 bash /root/server-boot-main/1-proxmox.sh
 ```
 
-### What it does: use Proxmox without a subscription
+### Fix `401 Unauthorized`: update without a subscription
 
-Proxmox is free, but a fresh installation looks for updates in its paid repositories. Without a subscription, `apt update` fails with `401 Unauthorized` and Proxmox does not update.
+Proxmox is free, but a fresh installation looks for updates in its paid repositories. Without a subscription, `apt update` fails and Proxmox does not update:
+
+```text
+Error: Failed to fetch https://enterprise.proxmox.com/debian/pve/dists/trixie/InRelease  401  Unauthorized
+Error: The repository 'https://enterprise.proxmox.com/debian/pve trixie InRelease' is not signed.
+```
+
+**`1-proxmox.sh` fixes this for you.** It turns off the paid repositories and turns on the free one:
 
 | Repository | Subscription | The script leaves it |
 |---|---|---|
@@ -104,10 +111,7 @@ Packages in the free repository get less testing than in the paid one. It is the
 
 It then updates everything with `full-upgrade` and installs the tools.
 
-<details>
-<summary>Change the repositories by hand</summary>
-
-Only if you do not use the script. Run this as root on Proxmox VE 9:
+**To fix it by hand instead,** run this as root on Proxmox VE 9:
 
 ```bash
 cd /etc/apt/sources.list.d
@@ -124,8 +128,6 @@ apt full-upgrade
 ```
 
 `apt update` should finish without 401 errors. If `full-upgrade` asks about `pve-enterprise.sources`, press **N** to keep your version.
-
-</details>
 
 ### During the upgrade
 
@@ -166,7 +168,7 @@ python3 -m venv .venv
 
 | Problem | Solution |
 |---|---|
-| `401 Unauthorized` in `apt update` | Run `1-proxmox.sh`: it disables the paid repositories |
+| `401 Unauthorized` in `apt update` | [Switch to the free repository](#fix-401-unauthorized-update-without-a-subscription). `1-proxmox.sh` does it for you |
 
 ---
 
