@@ -19,6 +19,21 @@ Si ya tienes Proxmox, ve directo a la parte B.
 | `2-claude.sh` | B | Usuario `claude`, Claude Code, carpeta de trabajo, arranque automático y pestaña |
 | `claude-panel/` | B | La pestaña: selector, parche del panel, instalador y restauración |
 
+## Importante: hay que ejecutar los scripts
+
+Instalar Proxmox **no** añade la pestaña Claude Code. Para tenerla, después de instalar Proxmox hay que ejecutar los scripts de este repo, como `root`, en la Shell de Proxmox (**tu nodo → Shell**):
+
+1. `1-proxmox.sh` prepara y actualiza Proxmox. Si ya tienes el tuyo actualizado, puedes saltártelo e instalar solo las [herramientas necesarias](#b1-requisitos).
+2. `2-claude.sh` instala Claude Code y crea la pestaña. **Sin este script no hay pestaña.**
+
+Pasa los archivos a tu servidor como prefieras: descarga directa, `git`, `scp`, un USB… Copia **la carpeta completa**, porque `2-claude.sh` necesita `claude-panel/`.
+
+La forma más rápida es descargarlos desde la propia Shell. Quedan en `/root/server-boot-main`, la ruta que usan los ejemplos de esta guía:
+
+```bash
+wget -qO- https://github.com/CarlosRolan/server-boot/archive/refs/heads/main.tar.gz | tar xz -C /root
+```
+
 ---
 
 # Parte A: instalar Proxmox
@@ -67,10 +82,9 @@ Esta parte instala un Proxmox normal. No incluye nada de Claude.
 
 ## A3. Configurar y actualizar Proxmox
 
-En **tu nodo → Shell**:
+Con los [scripts ya en tu servidor](#importante-hay-que-ejecutar-los-scripts), en **tu nodo → Shell**:
 
 ```bash
-wget -qO- https://github.com/CarlosRolan/server-boot/archive/refs/heads/main.tar.gz | tar xz -C /root
 bash /root/server-boot-main/1-proxmox.sh
 ```
 
@@ -187,10 +201,9 @@ apt install --no-install-recommends curl git tmux nodejs python3 cron
 
 ## B2. Instalar
 
-En **tu nodo → Shell**:
+Con los [scripts ya en tu servidor](#importante-hay-que-ejecutar-los-scripts), en **tu nodo → Shell**:
 
 ```bash
-wget -qO- https://github.com/CarlosRolan/server-boot/archive/refs/heads/main.tar.gz | tar xz -C /root
 bash /root/server-boot-main/2-claude.sh
 ```
 
