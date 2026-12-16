@@ -4,58 +4,47 @@ Punto de partida para montar un servidor **Proxmox VE 9** con **Claude Code** in
 
 > Proyecto personal, **no oficial**. No está afiliado a Proxmox ni a Anthropic. Modifica dos archivos del panel web de Proxmox; guarda antes los originales y se puede deshacer con un comando. Úsalo bajo tu responsabilidad.
 
-Contiene lo necesario para pasar de una máquina vacía a esto:
+El repo tiene **dos partes independientes**:
 
-- Proxmox actualizado, con los repositorios gratuitos configurados.
-- Herramientas para todo el servidor: Node, npm, Python 3 (con `pip` y entornos virtuales), git, tmux y curl.
-- Claude Code instalado **en el propio servidor**, con un usuario aparte y sin root.
-- Una pestaña **Claude Code** en el panel, con selector de sesiones y visor de imágenes.
-- Control remoto desde la app de Claude o [claude.ai/code](https://claude.ai/code).
-- Un comando para volver al panel original de Proxmox.
+| | Qué es | Para quién |
+|---|---|---|
+| **[Parte A](#parte-a-instalar-proxmox)** | Instalación básica de Proxmox VE 9, sin suscripción | Tienes una máquina vacía |
+| **[Parte B](#parte-b-pestaña-claude-code)** | Claude Code y su pestaña en el panel web | Ya tienes Proxmox VE 9 funcionando |
 
-Incluye también la ISO de Proxmox VE 9.3, guardada con Git LFS. No incluye contraseñas ni datos de ningún servidor.
+Si ya tienes Proxmox, ve directo a la parte B.
 
-## Contenido
+| Archivo | Parte | Qué hace |
+|---|---|---|
+| `1-proxmox.sh` | A | Repositorios sin suscripción, actualización completa y herramientas (Node, npm, Python, git, tmux, curl) |
+| `2-claude.sh` | B | Usuario `claude`, Claude Code, carpeta de trabajo, arranque automático y pestaña |
+| `claude-panel/` | B | La pestaña: selector, parche del panel, instalador y restauración |
 
-| Archivo | Qué hace |
-|---|---|
-| `1-proxmox.sh` | Repositorios sin suscripción, actualización completa y herramientas (Node, npm, Python, git, tmux, curl) |
-| `2-claude.sh` | Usuario `claude`, Claude Code, carpeta de trabajo, arranque automático y pestaña |
-| `iso/` | ISO oficial de Proxmox VE 9.3-1 (1,8 GB, Intel/AMD) y su SHA256 |
-| `claude-panel/` | La pestaña: selector, parche del panel, instalador y restauración |
+---
 
-## Qué necesitas
+# Parte A: instalar Proxmox
+
+Esta parte instala un Proxmox normal. No incluye nada de Claude.
+
+**Necesitas:**
 
 - Un equipo de 64 bits (Intel o AMD) con virtualización activada en la BIOS (Intel VT-x o AMD-V).
 - 8 GB de RAM o más recomendados, y un disco que se pueda **borrar entero**.
-- Conexión por cable a la red e internet durante la instalación.
-- Una cuenta de Claude con acceso a Claude Code.
-- Un pendrive para la ISO de Proxmox.
+- Conexión por cable a la red e internet.
+- Un pendrive.
 
-## 1. Preparar el pendrive
+## A1. Preparar el pendrive
 
-1. Consigue la ISO. Elige una opción:
-   - **De este repo:** necesitas [Git LFS](https://git-lfs.com) en tu ordenador.
-     ```bash
-     git lfs install
-     git clone https://github.com/CarlosRolan/server-boot.git
-     ```
-     Debe quedar `iso/proxmox-ve_9.3-1.iso` con 1,8 GB. Si pesa menos de 1 KB, falta Git LFS: instálalo y ejecuta `git lfs pull`. El botón **Download ZIP** de GitHub normalmente no incluye la ISO.
-   - **De la web oficial**, si quieres una versión más nueva: <https://www.proxmox.com/en/downloads>
-2. Comprueba que el SHA256 coincide con `iso/proxmox-ve_9.3-1.iso.sha256`, o con el de la web si la descargaste de ahí:
-   - Windows (PowerShell): `Get-FileHash .\iso\proxmox-ve_9.3-1.iso`
-   - Linux: `cd iso && sha256sum -c proxmox-ve_9.3-1.iso.sha256`
+1. Descarga la ISO de **Proxmox VE 9** de la web oficial: <https://www.proxmox.com/en/downloads>
+2. Comprueba que su SHA256 coincide con el de la web:
+   - Windows (PowerShell): `Get-FileHash .\proxmox-ve_9.3-1.iso`
+   - Linux: `sha256sum proxmox-ve_9.3-1.iso`
+
+   Este repo se preparó con la 9.3-1 para Intel/AMD: `cc4fc97b9ac3a5712ad5b665195753571923a18e11f5c2ebb113fdc29a50bd36`
 3. Graba la ISO con [Etcher](https://etcher.io), o con [Rufus](https://rufus.ie) en modo **DD**. **Esto borra el pendrive.**
 
-### Cómo llevar este repo
+**Si quieres llevar también este repo:** cópialo en un segundo pendrive (FAT32 o exFAT). Para tenerlo todo en uno solo, usa [Ventoy](https://www.ventoy.net) y arranca la ISO en **modo normal**, no en modo GRUB2: hay informes de que ese modo deja Proxmox sin arrancar después de instalarlo. Los scripts necesitan internet de todas formas.
 
-- **Con internet (recomendado):** no hace falta llevarlo. Se descarga en el paso 3, sin la ISO, porque el servidor nuevo no tiene Git LFS.
-- **En un segundo pendrive** (FAT32 o exFAT): copia la carpeta `server-boot`.
-- **Todo en un solo pendrive:** usa [Ventoy](https://www.ventoy.net) y copia dentro la carpeta `server-boot`, que ya contiene la ISO. Arranca la ISO en **modo normal**, no en modo GRUB2: hay informes de que ese modo deja Proxmox sin arrancar después de instalarlo (ver [Problemas](#problemas)).
-
-Aunque lleves el repo en un pendrive, los scripts necesitan internet para descargar los paquetes y Claude.
-
-## 2. Instalar Proxmox
+## A2. Instalar Proxmox
 
 > **Atención:** el instalador borra por completo el disco que elijas. Antes, copia lo que quieras conservar y desconecta los discos que no quieras tocar.
 
@@ -78,7 +67,7 @@ Aunque lleves el repo en un pendrive, los scripts necesitan internet para descar
 8. Desde otro ordenador abre `https://IP-DEL-SERVIDOR:8006`. El aviso de certificado es normal en una instalación nueva.
 9. Entra con usuario `root` y *Realm* **Linux PAM standard authentication**. El aviso de "No valid subscription" también es normal.
 
-## 3. Copiar este repo al servidor
+## A3. Copiar este repo al servidor
 
 En el panel, abre **tu nodo → Shell**. Elige una opción.
 
@@ -89,7 +78,7 @@ apt-get update; apt-get install -y git
 git clone https://github.com/CarlosRolan/server-boot.git /root/server-boot
 ```
 
-`apt-get update` dará errores 401 de `enterprise.proxmox.com`. Es normal: el paso 4 lo arregla. Si el repo es privado, Git pedirá tu usuario y un token de acceso, no tu contraseña.
+En una instalación nueva, `apt-get update` dará errores 401 de `enterprise.proxmox.com`. Es normal: el paso A4 lo arregla.
 
 **Desde un pendrive:**
 
@@ -100,7 +89,7 @@ cp -r /mnt/server-boot /root/
 umount /mnt
 ```
 
-## 4. Preparar Proxmox
+## A4. Configurar y actualizar Proxmox
 
 ```bash
 bash /root/server-boot/1-proxmox.sh
@@ -159,9 +148,69 @@ Cuando termine:
 reboot
 ```
 
-## 5. Instalar Claude Code y la pestaña
+Con esto tienes un Proxmox completo y actualizado. La parte B es opcional.
 
-Después del reinicio, en la Shell:
+## A5. Mantenimiento de Proxmox
+
+**Actualizar Proxmox.** Usa `full-upgrade`, nunca `upgrade`: en Proxmox puede dejar paquetes a medias.
+
+```bash
+apt update && apt full-upgrade
+```
+
+**Librerías de Python.** El comando es `python3`. Debian no deja instalar librerías con `pip` en todo el sistema, para no romperlo. Usa un entorno por proyecto:
+
+```bash
+python3 -m venv .venv
+.venv/bin/pip install NOMBRE
+```
+
+**Mover el servidor a otra red.** La IP es fija. Antes de moverlo, cambia `address` y `gateway` en `/etc/network/interfaces` y la IP en `/etc/hosts`. Si no, necesitarás pantalla y teclado.
+
+## A6. Problemas de Proxmox
+
+| Problema | Solución |
+|---|---|
+| `401 Unauthorized` en `apt update` | Ejecuta `1-proxmox.sh`: desactiva los repositorios de pago |
+| *Kernel panic* tras instalar con Ventoy | Arranca en modo de recuperación y quita `rdinit=/vtoy/vtoy` de `/boot/grub/grub.cfg`. [Más información](https://forum.proxmox.com/threads/proxmox-ve-9-0-1-install-via-ventoy-kernel-panic.174830/) |
+
+---
+
+# Parte B: pestaña Claude Code
+
+Añade [Claude Code](https://code.claude.com/docs) a un Proxmox VE 9 ya instalado:
+
+- Claude Code **en el propio servidor**, con un usuario aparte y sin root.
+- Una pestaña **Claude Code** en el panel, con selector de sesiones y visor de imágenes.
+- Control remoto desde la app de Claude o [claude.ai/code](https://claude.ai/code).
+- Un comando para volver al panel original de Proxmox.
+
+```text
+┌──────────────┬───────────────────────────┬─────────────────────┐
+│ Search       │                           │ Imágenes            │
+│ Claude Code ◄│   Terminal de Claude      │ ┌─────────────────┐ │
+│ Summary      │                           │ │   imagen.png    │ │
+│ Notes        │                           │ └─────────────────┘ │
+│ Shell        │                           │  <   imagen.png   > │
+└──────────────┴───────────────────────────┴─────────────────────┘
+```
+
+## B1. Requisitos
+
+- Proxmox VE 9. El instalador se detiene sin cambiar el panel si tu versión no es compatible.
+- Una cuenta de Claude con acceso a Claude Code.
+- Entrar en el panel como `root` (PAM).
+- Este repo en `/root/server-boot`. Si no lo tienes, sigue el paso [A3](#a3-copiar-este-repo-al-servidor).
+- Las herramientas. Si hiciste la parte A, ya las tienes. Si no:
+
+```bash
+apt update
+apt install --no-install-recommends curl git tmux nodejs python3 cron
+```
+
+## B2. Instalar
+
+En **tu nodo → Shell**:
 
 ```bash
 bash /root/server-boot/2-claude.sh
@@ -175,7 +224,7 @@ El script hace esto:
 4. Programa el arranque de Claude al encender el servidor.
 5. Guarda una copia de los archivos originales del panel y añade la pestaña.
 
-## 6. Primer uso
+## B3. Primer uso
 
 1. Recarga Proxmox con **Ctrl+Shift+R**.
 2. Entra como `root` y abre **tu nodo → Claude Code**.
@@ -184,7 +233,7 @@ El script hace esto:
 5. A la pregunta sobre la carpeta, elige **Yes, I trust this folder**.
 6. Abre [claude.ai/code](https://claude.ai/code) o la app: la sesión debe aparecer ahí.
 
-## Uso diario
+## B4. Uso diario
 
 | Tecla | Acción |
 |---|---|
@@ -198,13 +247,7 @@ El script hace esto:
 - Un chat debe tener una sola sesión. Si ves `DUPLICATE`, cierra las que sobren.
 - El visor de la derecha muestra las imágenes de `/home/claude/servidor/imagenes` (PNG, JPG, GIF o WebP, hasta 5 MB, sin tildes ni ñ en el nombre). Pide a Claude que guarde ahí lo que quieras ver.
 
-## Mantenimiento
-
-**Actualizar Proxmox.** Usa `full-upgrade`, nunca `upgrade`: en Proxmox puede dejar paquetes a medias.
-
-```bash
-apt update && apt full-upgrade
-```
+## B5. Mantenimiento de la pestaña
 
 **Si la pestaña desaparece tras actualizar,** vuelve a instalarla:
 
@@ -222,18 +265,7 @@ proxmox-web-restore
 
 Solo quita la pestaña. No borra chats ni archivos. Si el panel no carga, ejecútalo por SSH o con pantalla y teclado. Si fallara: `apt install --reinstall pve-manager`.
 
-**Librerías de Python.** El comando es `python3`. Debian no deja instalar librerías con `pip` en todo el sistema, para no romperlo. Usa un entorno por proyecto:
-
-```bash
-python3 -m venv .venv
-.venv/bin/pip install NOMBRE
-```
-
-**Cambiar la ISO por una más nueva.** Pon la ISO y su `.sha256` en `iso/`, borra las anteriores y cambia la versión en este README. GitHub guarda también las versiones antiguas, y cada una ocupa espacio de Git LFS. El límite por archivo en cuentas Free y Pro es de 2 GB.
-
-**Mover el servidor a otra red.** La IP es fija. Antes de moverlo, cambia `address` y `gateway` en `/etc/network/interfaces` y la IP en `/etc/hosts`. Si no, necesitarás pantalla y teclado.
-
-## Seguridad
+## B6. Seguridad
 
 **Por qué Claude está en el servidor y no en una máquina virtual:** así puede ver el estado real de Proxmox y ayudarte a administrarlo. A cambio, no tiene el aislamiento de una máquina virtual.
 
@@ -246,21 +278,25 @@ python3 -m venv .venv
 
 **No abras el puerto 8006 a internet.** Para entrar desde fuera, usa una VPN. Remote Control no necesita abrir puertos.
 
-**No subas a este repo** contraseñas, tokens ni copias de `/home/claude/.claude`.
+**No publiques** `/home/claude/.claude`: contiene tus chats y tu acceso a Claude.
 
-## Problemas
+## B7. Problemas de la pestaña
 
 | Problema | Solución |
 |---|---|
-| `401 Unauthorized` en `apt update` | Ejecuta `1-proxmox.sh`: desactiva los repositorios de pago |
 | La pestaña no aparece | Recarga con **Ctrl+Shift+R** y entra como `root` (PAM) |
 | `Proxmox code has changed, nothing changed` | Tu versión de Proxmox es distinta. El panel sigue intacto |
 | Una sesión sale como `waiting` | Espera una respuesta. Entra con su número y contesta |
 | La sesión no sale en la app | Entra en ella y escribe `/remote-control` |
-| *Kernel panic* tras instalar con Ventoy | Arranca en modo de recuperación y quita `rdinit=/vtoy/vtoy` de `/boot/grub/grub.cfg`. [Más información](https://forum.proxmox.com/threads/proxmox-ve-9-0-1-install-via-ventoy-kernel-panic.174830/) |
+
+---
 
 ## Probado con
 
 - Proxmox VE 9.3.1 (Debian 13) y Claude Code 2.1.348, en diciembre de 2026.
 - La pestaña funciona en un servidor real. Los dos scripts se han probado de principio a fin en un Debian 13 limpio y aislado, pero **todavía no en una instalación nueva desde la ISO**.
 - Pruebas del selector: `python3 claude-panel/test_panel.py`
+
+## Licencia
+
+[AGPL-3.0](LICENSE), la misma que usa Proxmox VE. Proxmox es una marca de Proxmox Server Solutions GmbH, y Claude, de Anthropic.
