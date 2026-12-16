@@ -20,14 +20,6 @@ echo "== Claude Code"
 
 echo "== Carpeta de trabajo"
 install -d -o claude -g claude "$H/servidor" "$H/servidor/imagenes"
-[[ -e $H/servidor/CLAUDE.md ]] || install -m 644 -o claude -g claude CLAUDE.md "$H/servidor/CLAUDE.md"
-
-echo "== Plugins"
-for r in JuliusBrussee/caveman DietrichGebert/ponytail; do
-    n=${r#*/}
-    su - claude -c "$CLAUDE plugin marketplace add $r && $CLAUDE plugin install $n@$n" ||
-        echo "AVISO: no se pudo instalar el plugin $n. El resto sigue."
-done
 
 echo "== Arranque automatico"
 cron=$(crontab -u claude -l 2>/dev/null || true)

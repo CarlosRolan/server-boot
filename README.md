@@ -2,6 +2,8 @@
 
 Punto de partida para montar un servidor **Proxmox VE 9** con **Claude Code** integrado en el panel web.
 
+> Proyecto personal, **no oficial**. No está afiliado a Proxmox ni a Anthropic. Modifica dos archivos del panel web de Proxmox; guarda antes los originales y se puede deshacer con un comando. Úsalo bajo tu responsabilidad.
+
 Contiene lo necesario para pasar de una máquina vacía a esto:
 
 - Proxmox actualizado, con los repositorios gratuitos configurados.
@@ -11,15 +13,14 @@ Contiene lo necesario para pasar de una máquina vacía a esto:
 - Control remoto desde la app de Claude o [claude.ai/code](https://claude.ai/code).
 - Un comando para volver al panel original de Proxmox.
 
-Incluye también la ISO de Proxmox VE 9.3, guardada con Git LFS. No incluye contraseñas ni tus contenedores.
+Incluye también la ISO de Proxmox VE 9.3, guardada con Git LFS. No incluye contraseñas ni datos de ningún servidor.
 
 ## Contenido
 
 | Archivo | Qué hace |
 |---|---|
 | `1-proxmox.sh` | Repositorios sin suscripción, actualización completa y herramientas (Node, npm, Python, git, tmux, curl) |
-| `2-claude.sh` | Usuario `claude`, Claude Code, plugins, carpeta de trabajo, arranque automático y pestaña |
-| `CLAUDE.md` | Instrucciones que Claude leerá en ese servidor |
+| `2-claude.sh` | Usuario `claude`, Claude Code, carpeta de trabajo, arranque automático y pestaña |
 | `iso/` | ISO oficial de Proxmox VE 9.3-1 (1,8 GB, Intel/AMD) y su SHA256 |
 | `claude-panel/` | La pestaña: selector, parche del panel, instalador y restauración |
 
@@ -171,9 +172,8 @@ El script hace esto:
 1. Crea el usuario `claude`, sin contraseña y sin `sudo`.
 2. Instala Claude Code para ese usuario con el instalador oficial.
 3. Crea `/home/claude/servidor`, donde empiezan los chats y se guardan los archivos.
-4. Instala los plugins [caveman](https://github.com/JuliusBrussee/caveman) (respuestas cortas) y [ponytail](https://github.com/DietrichGebert/ponytail) (código mínimo). Son de terceros y ejecutan código como `claude`. Si no los quieres, borra ese bloque del script.
-5. Programa el arranque de Claude al encender el servidor.
-6. Guarda una copia de los archivos originales del panel y añade la pestaña.
+4. Programa el arranque de Claude al encender el servidor.
+5. Guarda una copia de los archivos originales del panel y añade la pestaña.
 
 ## 6. Primer uso
 
@@ -196,7 +196,7 @@ El script hace esto:
 
 - Cerrar la pestaña o el navegador **no** cierra Claude.
 - Un chat debe tener una sola sesión. Si ves `DUPLICATE`, cierra las que sobren.
-- El visor de la derecha muestra las imágenes de `/home/claude/servidor/imagenes`.
+- El visor de la derecha muestra las imágenes de `/home/claude/servidor/imagenes` (PNG, JPG, GIF o WebP, hasta 5 MB, sin tildes ni ñ en el nombre). Pide a Claude que guarde ahí lo que quieras ver.
 
 ## Mantenimiento
 
@@ -220,7 +220,7 @@ Si Proxmox ha cambiado esa parte del panel, el instalador se detiene sin tocar n
 proxmox-web-restore
 ```
 
-Solo quita la pestaña. No borra chats, archivos ni contenedores. Si el panel no carga, ejecútalo por SSH o con pantalla y teclado. Si fallara: `apt install --reinstall pve-manager`.
+Solo quita la pestaña. No borra chats ni archivos. Si el panel no carga, ejecútalo por SSH o con pantalla y teclado. Si fallara: `apt install --reinstall pve-manager`.
 
 **Librerías de Python.** El comando es `python3`. Debian no deja instalar librerías con `pip` en todo el sistema, para no romperlo. Usa un entorno por proyecto:
 
@@ -229,11 +229,7 @@ python3 -m venv .venv
 .venv/bin/pip install NOMBRE
 ```
 
-**Tus aplicaciones.** Instálalas en contenedores, no en el propio Proxmox. Así un fallo no afecta a todo el servidor.
-
 **Cambiar la ISO por una más nueva.** Pon la ISO y su `.sha256` en `iso/`, borra las anteriores y cambia la versión en este README. GitHub guarda también las versiones antiguas, y cada una ocupa espacio de Git LFS. El límite por archivo en cuentas Free y Pro es de 2 GB.
-
-**Arranque de contenedores.** Para que un contenedor se encienda con el servidor, activa **contenedor → Options → Start at boot**.
 
 **Mover el servidor a otra red.** La IP es fija. Antes de moverlo, cambia `address` y `gateway` en `/etc/network/interfaces` y la IP en `/etc/hosts`. Si no, necesitarás pantalla y teclado.
 
@@ -243,7 +239,7 @@ python3 -m venv .venv
 
 **Por eso usa un usuario aparte:**
 
-- `claude` no tiene contraseña ni `sudo`. No puede cambiar el sistema ni controlar tus contenedores.
+- `claude` no tiene contraseña ni `sudo`. No puede cambiar el sistema ni administrar Proxmox.
 - Lo que necesite root te lo da como comando, y tú decides si lo ejecutas en la Shell. Léelo antes.
 - Los scripts que ejecuta root están en `/opt/claude-panel`, donde `claude` no puede escribir.
 - Solo `root@pam` ve la pestaña y las imágenes.
