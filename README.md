@@ -37,7 +37,7 @@ Incluye también la ISO de Proxmox VE 9.3, guardada con Git LFS. No incluye cont
    - **De este repo:** necesitas [Git LFS](https://git-lfs.com) en tu ordenador.
      ```bash
      git lfs install
-     git clone https://github.com/TU-USUARIO/server-boot.git
+     git clone https://github.com/CarlosRolan/server-boot.git
      ```
      Debe quedar `iso/proxmox-ve_9.3-1.iso` con 1,8 GB. Si pesa menos de 1 KB, falta Git LFS: instálalo y ejecuta `git lfs pull`. El botón **Download ZIP** de GitHub normalmente no incluye la ISO.
    - **De la web oficial**, si quieres una versión más nueva: <https://www.proxmox.com/en/downloads>
@@ -81,11 +81,11 @@ Aunque lleves el repo en un pendrive, los scripts necesitan internet para descar
 
 En el panel, abre **tu nodo → Shell**. Elige una opción.
 
-**Desde internet** (cambia la dirección por la de tu repo):
+**Desde internet**:
 
 ```bash
 apt-get update; apt-get install -y git
-git clone https://github.com/TU-USUARIO/server-boot.git /root/server-boot
+git clone https://github.com/CarlosRolan/server-boot.git /root/server-boot
 ```
 
 `apt-get update` dará errores 401 de `enterprise.proxmox.com`. Es normal: el paso 4 lo arregla. Si el repo es privado, Git pedirá tu usuario y un token de acceso, no tu contraseña.
