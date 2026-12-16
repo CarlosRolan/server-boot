@@ -11,22 +11,22 @@ El repo tiene **dos partes independientes**:
 | | Qué es | Para quién |
 |---|---|---|
 | **[Parte A](#parte-a-instalar-proxmox)** | Instalación básica de Proxmox VE 9, sin suscripción | Tienes una máquina vacía |
-| **[Parte B](#parte-b-pestaña-claude-code)** | Claude Code y su pestaña en el panel web | Ya tienes Proxmox VE 9 funcionando |
+| **[Parte B](#parte-b-pestaña-claude-code)** | Claude Code en el panel web y un explorador de archivos del servidor | Ya tienes Proxmox VE 9 funcionando |
 
 Si ya tienes Proxmox, ve directo a la parte B.
 
 | Archivo | Parte | Qué hace |
 |---|---|---|
 | `1-proxmox.sh` | A | Repositorios sin suscripción, actualización completa y herramientas (Node, npm, Python, git, tmux, curl) |
-| `2-claude.sh` | B | Usuario `claude`, Claude Code, carpeta de trabajo, arranque automático y pestaña |
-| `claude-panel/` | B | La pestaña: selector, parche del panel, instalador y restauración |
+| `2-claude.sh` | B | Usuario `claude`, Claude Code, carpeta de trabajo, arranque automático y pestañas |
+| `claude-panel/` | B | Las pestañas: selector, explorador de archivos, parche del panel, instalador y restauración |
 
 ## Importante: hay que ejecutar los scripts
 
-Instalar Proxmox **no** añade la pestaña Claude Code. Para tenerla, después de instalar Proxmox hay que ejecutar los scripts de este repo, como `root`, en la Shell de Proxmox (**tu nodo → Shell**):
+Instalar Proxmox **no** añade las pestañas Claude Code y Files. Para tenerlas, después de instalar Proxmox hay que ejecutar los scripts de este repo, como `root`, en la Shell de Proxmox (**tu nodo → Shell**):
 
 1. `1-proxmox.sh` prepara y actualiza Proxmox. Si ya tienes el tuyo actualizado, puedes saltártelo e instalar solo las [herramientas necesarias](#b1-requisitos).
-2. `2-claude.sh` instala Claude Code y crea la pestaña. **Sin este script no hay pestaña.**
+2. `2-claude.sh` instala Claude Code y crea las pestañas. **Sin este script no hay pestañas.**
 
 Pasa los archivos a tu servidor como prefieras: descarga directa, `git`, `scp`, un USB… Copia **la carpeta completa**, porque `2-claude.sh` necesita `claude-panel/`.
 
@@ -178,6 +178,7 @@ Añade [Claude Code](https://code.claude.com/docs) a un Proxmox VE 9 ya instalad
 
 - Claude Code **en el propio servidor**, con un usuario aparte y sin root.
 - Una pestaña **Claude Code** en el panel, con selector de sesiones y visor de imágenes.
+- Una pestaña **Files**: un explorador de archivos del servidor.
 - Control remoto desde la app de Claude o [claude.ai/code](https://claude.ai/code).
 - Un comando para volver al panel original de Proxmox.
 
@@ -185,8 +186,8 @@ Añade [Claude Code](https://code.claude.com/docs) a un Proxmox VE 9 ya instalad
 ┌──────────────┬───────────────────────────┬─────────────────────┐
 │ Search       │                           │ Images              │
 │ Claude Code ◄│   Terminal de Claude      │ ┌─────────────────┐ │
-│ Summary      │                           │ │   imagen.png    │ │
-│ Notes        │                           │ └─────────────────┘ │
+│ Files        │                           │ │   imagen.png    │ │
+│ Summary      │                           │ └─────────────────┘ │
 │ Shell        │                           │  <   imagen.png   > │
 └──────────────┴───────────────────────────┴─────────────────────┘
 ```
@@ -217,7 +218,7 @@ El script hace esto:
 2. Instala Claude Code para ese usuario con el instalador oficial.
 3. Crea `/home/claude/workspace`, donde empiezan los chats y se guardan los archivos.
 4. Programa el arranque de Claude al encender el servidor.
-5. Guarda una copia de los archivos originales del panel y añade la pestaña.
+5. Guarda una copia de los archivos originales del panel y añade las pestañas.
 
 ## B3. Primer uso
 
@@ -242,9 +243,28 @@ El script hace esto:
 - Un chat debe tener una sola sesión. Si ves `DUPLICATE`, cierra las que sobren.
 - El visor de la derecha muestra las imágenes de `/home/claude/workspace/images` (PNG, JPG, GIF o WebP, hasta 5 MB, sin tildes ni ñ en el nombre). Pide a Claude que guarde ahí lo que quieras ver.
 
-## B5. Mantenimiento de la pestaña
+### Pestaña Files
 
-**Si la pestaña desaparece tras actualizar,** vuelve a instalarla:
+**tu nodo → Files** muestra todas las carpetas del servidor, bajo el nombre que le pusiste.
+
+| Botón | Acción |
+|---|---|
+| **Reload** | Volver a leer la carpeta |
+| **Download** | Guardar en tu ordenador el archivo seleccionado |
+| **Upload** | Copiar un archivo de tu ordenador a la carpeta seleccionada |
+| **New folder** | Crear una carpeta dentro de la seleccionada |
+
+- La ruta de arriba a la derecha indica dónde estás. Si hay un archivo seleccionado, se sube a su carpeta.
+- No puede borrar, renombrar ni sobrescribir nada. Si el nombre ya existe, la subida se detiene.
+- Los archivos nuevos son del dueño de la carpeta donde están. En las carpetas de `claude`, Claude puede usarlos.
+- No se pueden descargar carpetas, y los archivos se suben de uno en uno.
+- Muestra los archivos del servidor Proxmox, no los de dentro de sus máquinas virtuales.
+
+Los botones salen en el idioma de tu panel, salvo **New folder**.
+
+## B5. Mantenimiento de las pestañas
+
+**Si las pestañas desaparecen tras actualizar,** vuelve a instalarlas:
 
 ```bash
 bash /opt/claude-panel/install.sh
@@ -258,7 +278,7 @@ Si Proxmox ha cambiado esa parte del panel, el instalador se detiene sin tocar n
 proxmox-web-restore
 ```
 
-Solo quita la pestaña. No borra chats ni archivos. Si el panel no carga, ejecútalo por SSH o con pantalla y teclado. Si fallara: `apt install --reinstall pve-manager`.
+Solo quita las pestañas. No borra chats ni archivos. Si el panel no carga, ejecútalo por SSH o con pantalla y teclado. Si fallara: `apt install --reinstall pve-manager`.
 
 ## B6. Seguridad
 
@@ -269,7 +289,8 @@ Solo quita la pestaña. No borra chats ni archivos. Si el panel no carga, ejecú
 - `claude` no tiene contraseña ni `sudo`. No puede cambiar el sistema ni administrar Proxmox.
 - Lo que necesite root te lo da como comando, y tú decides si lo ejecutas en la Shell. Léelo antes.
 - Los scripts que ejecuta root están en `/opt/claude-panel`, donde `claude` no puede escribir.
-- Solo `root@pam` ve la pestaña y las imágenes.
+- Solo `root@pam` ve las pestañas, las imágenes y los archivos.
+- La pestaña Files funciona como root, igual que la Shell de Proxmox: puede leer todo el servidor y añadir archivos en cualquier carpeta.
 
 **No abras el puerto 8006 a internet.** Para entrar desde fuera, usa una VPN. Remote Control no necesita abrir puertos.
 
@@ -279,9 +300,10 @@ Solo quita la pestaña. No borra chats ni archivos. Si el panel no carga, ejecú
 
 | Problema | Solución |
 |---|---|
-| La pestaña no aparece | Recarga con **Ctrl+Shift+R** y entra como `root` (PAM) |
+| Las pestañas no aparecen | Recarga con **Ctrl+Shift+R** y entra como `root` (PAM) |
 | `Proxmox code has changed, nothing changed` | Tu versión de Proxmox es distinta. El panel sigue intacto |
 | Una sesión sale como `waiting` | Espera una respuesta. Entra con su número y contesta |
+| Se cortó una subida | Vuelve a subir el archivo. Puede quedar un archivo oculto `.upload-…` en la carpeta, que puedes borrar desde la Shell |
 | La sesión no sale en la app | Entra en ella y escribe `/remote-control` |
 
 ---
@@ -289,8 +311,9 @@ Solo quita la pestaña. No borra chats ni archivos. Si el panel no carga, ejecú
 ## Probado con
 
 - Proxmox VE 9.3.1 (Debian 13) y Claude Code 2.1.348, en diciembre de 2026.
-- La pestaña funciona en un servidor real. Los dos scripts se han probado de principio a fin en un Debian 13 limpio y aislado, pero **todavía no en una instalación nueva desde la ISO**.
+- La pestaña Claude Code funciona en un servidor real. La pestaña Files se ha probado en un navegador con el código de Proxmox, en una copia aislada. Los dos scripts se han probado de principio a fin en un Debian 13 limpio y aislado, pero **todavía no en una instalación nueva desde la ISO**.
 - Pruebas del selector: `python3 claude-panel/test_panel.py`
+- Pruebas del explorador, como root en Proxmox: `perl -T claude-panel/test_files.pl`
 
 ## Licencia
 

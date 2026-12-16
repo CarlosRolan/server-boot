@@ -11,22 +11,22 @@ The repo has **two independent parts**:
 | | What it is | Who it is for |
 |---|---|---|
 | **[Part A](#part-a-install-proxmox)** | Basic Proxmox VE 9 installation, no subscription | You have an empty machine |
-| **[Part B](#part-b-claude-code-tab)** | Claude Code and its tab in the web panel | You already have Proxmox VE 9 running |
+| **[Part B](#part-b-claude-code-tab)** | Claude Code in the web panel, plus a file explorer for the server | You already have Proxmox VE 9 running |
 
 If you already have Proxmox, go straight to part B.
 
 | File | Part | What it does |
 |---|---|---|
 | `1-proxmox.sh` | A | No-subscription repositories, full upgrade and tools (Node, npm, Python, git, tmux, curl) |
-| `2-claude.sh` | B | `claude` user, Claude Code, work folder, start at boot and the tab |
-| `claude-panel/` | B | The tab: session picker, panel patch, installer and restore script |
+| `2-claude.sh` | B | `claude` user, Claude Code, work folder, start at boot and the tabs |
+| `claude-panel/` | B | The tabs: session picker, file explorer, panel patch, installer and restore script |
 
 ## Important: you must run the scripts
 
-Installing Proxmox does **not** add the Claude Code tab. To get it, after installing Proxmox, run the scripts in this repo as `root` in the Proxmox Shell (**your node → Shell**):
+Installing Proxmox does **not** add the Claude Code and Files tabs. To get them, after installing Proxmox, run the scripts in this repo as `root` in the Proxmox Shell (**your node → Shell**):
 
 1. `1-proxmox.sh` prepares and updates Proxmox. If yours is already up to date, you can skip it and install only the [required tools](#b1-requirements).
-2. `2-claude.sh` installs Claude Code and creates the tab. **Without this script there is no tab.**
+2. `2-claude.sh` installs Claude Code and creates the tabs. **Without this script there are no tabs.**
 
 Copy the files to your server however you like: direct download, `git`, `scp`, a USB drive… Copy **the whole folder**, because `2-claude.sh` needs `claude-panel/`.
 
@@ -178,6 +178,7 @@ Adds [Claude Code](https://code.claude.com/docs) to an existing Proxmox VE 9:
 
 - Claude Code **on the server itself**, with a separate user and no root.
 - A **Claude Code** tab in the panel, with a session picker and an image viewer.
+- A **Files** tab: a file explorer for the server.
 - Remote control from the Claude app or [claude.ai/code](https://claude.ai/code).
 - One command to go back to the original Proxmox panel.
 
@@ -185,8 +186,8 @@ Adds [Claude Code](https://code.claude.com/docs) to an existing Proxmox VE 9:
 ┌──────────────┬───────────────────────────┬─────────────────────┐
 │ Search       │                           │ Images              │
 │ Claude Code ◄│   Claude terminal         │ ┌─────────────────┐ │
-│ Summary      │                           │ │   image.png     │ │
-│ Notes        │                           │ └─────────────────┘ │
+│ Files        │                           │ │   image.png     │ │
+│ Summary      │                           │ └─────────────────┘ │
 │ Shell        │                           │  <   image.png    > │
 └──────────────┴───────────────────────────┴─────────────────────┘
 ```
@@ -217,7 +218,7 @@ The script does this:
 2. Installs Claude Code for that user with the official installer.
 3. Creates `/home/claude/workspace`, where chats start and files are saved.
 4. Sets Claude to start when the server boots.
-5. Saves a copy of the original panel files and adds the tab.
+5. Saves a copy of the original panel files and adds the tabs.
 
 ## B3. First use
 
@@ -245,9 +246,26 @@ Inside a session, press `Ctrl+b` and then `d` to go back to the list without clo
 - Each chat should have only one session. If you see `DUPLICATE`, close the extra ones.
 - The viewer on the right shows the images in `/home/claude/workspace/images` (PNG, JPG, GIF or WebP, up to 5 MB, no accented letters in the name). Ask Claude to save there whatever you want to see.
 
+### Files tab
+
+**your node → Files** shows all the folders of the server, under the name you gave it.
+
+| Button | Action |
+|---|---|
+| **Reload** | Read the folder again |
+| **Download** | Save the selected file on your computer |
+| **Upload** | Copy a file from your computer to the selected folder |
+| **New folder** | Create a folder inside the selected one |
+
+- The path at the top right shows where you are. If a file is selected, uploads go to its folder.
+- It cannot delete, rename or overwrite anything. If the name already exists, the upload stops.
+- New files belong to the owner of the folder they are in. In the folders of `claude`, Claude can use them.
+- Folders cannot be downloaded, and files are uploaded one at a time.
+- It shows the files of the Proxmox server, not the ones inside its virtual machines.
+
 ## B5. Tab maintenance
 
-**If the tab disappears after an update,** install it again:
+**If the tabs disappear after an update,** install them again:
 
 ```bash
 bash /opt/claude-panel/install.sh
@@ -261,7 +279,7 @@ If Proxmox has changed that part of the panel, the installer stops without touch
 proxmox-web-restore
 ```
 
-It only removes the tab. It does not delete chats or files. If the panel does not load, run it over SSH or with a screen and keyboard. If it fails: `apt install --reinstall pve-manager`.
+It only removes the tabs. It does not delete chats or files. If the panel does not load, run it over SSH or with a screen and keyboard. If it fails: `apt install --reinstall pve-manager`.
 
 ## B6. Security
 
@@ -272,7 +290,8 @@ It only removes the tab. It does not delete chats or files. If the panel does no
 - `claude` has no password and no `sudo`. It cannot change the system or manage Proxmox.
 - Anything that needs root is given to you as a command, and you decide whether to run it in the Shell. Read it first.
 - The scripts that root runs are in `/opt/claude-panel`, where `claude` cannot write.
-- Only `root@pam` can see the tab and the images.
+- Only `root@pam` can see the tabs, the images and the files.
+- The Files tab works as root, like the Proxmox Shell: it can read everything on the server and add files to any folder.
 
 **Do not open port 8006 to the internet.** To connect from outside, use a VPN. Remote Control does not need open ports.
 
@@ -282,9 +301,10 @@ It only removes the tab. It does not delete chats or files. If the panel does no
 
 | Problem | Solution |
 |---|---|
-| The tab does not appear | Reload with **Ctrl+Shift+R** and sign in as `root` (PAM) |
+| The tabs do not appear | Reload with **Ctrl+Shift+R** and sign in as `root` (PAM) |
 | `Proxmox code has changed, nothing changed` | Your Proxmox version is different. The panel is untouched |
 | A session shows as `waiting` | It is waiting for an answer. Enter it by its number and reply |
+| An upload was cut off | Upload it again. It may leave a hidden `.upload-…` file in the folder, which you can delete from the Shell |
 | The session is not in the app | Enter it and type `/remote-control` |
 
 ---
@@ -292,8 +312,9 @@ It only removes the tab. It does not delete chats or files. If the panel does no
 ## Tested with
 
 - Proxmox VE 9.3.1 (Debian 13) and Claude Code 2.1.348, in December 2026.
-- The tab works on a real server. Both scripts were tested end to end on a clean, isolated Debian 13, but **not yet on a new installation from the ISO**.
+- The Claude Code tab works on a real server. The Files tab was tested in a browser against the Proxmox code, in an isolated copy. Both scripts were tested end to end on a clean, isolated Debian 13, but **not yet on a new installation from the ISO**.
 - Session picker tests: `python3 claude-panel/test_panel.py`
+- File explorer tests, as root on Proxmox: `perl -T claude-panel/test_files.pl`
 
 ## License
 

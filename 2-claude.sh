@@ -31,11 +31,11 @@ if [[ $cron != *"tmux new-session -d -s claude "* ]]; then
     } | crontab -u claude -
 fi
 
-echo "== Claude Code tab"
+echo "== Claude Code and Files tabs"
 # Root's own copy: user claude cannot change what root runs.
 install -d -o root -g root /opt/claude-panel
 install -m 644 -o root -g root claude-panel/* /opt/claude-panel/
 bash /opt/claude-panel/install.sh
 
 echo
-echo "Step 2 done. Reload Proxmox with Ctrl+Shift+R and open the Claude Code tab."
+echo "Step 2 done. Reload Proxmox with Ctrl+Shift+R and open the Claude Code or Files tab."

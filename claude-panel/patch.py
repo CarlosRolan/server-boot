@@ -1,5 +1,7 @@
 """patch.py add|remove FILE.js FILE.pm : edit both files in place, or fail without writing."""
-import re, sys
+import os, re, sys
+
+HERE = os.path.dirname(os.path.abspath(__file__))
 
 JS_AT = "        me.items = [];\n\n        Ext.apply(me, {\n            title: gettext('Node') + \" '\" + nodename + \"'\",\n"
 JS_BLOCK = r"""
@@ -109,8 +111,9 @@ JS_BLOCK = r"""
                 ],
             });
         }
-        // claude-panel end
 """
+with open(os.path.join(HERE, "files-tab.js"), encoding="utf-8") as f:
+    JS_BLOCK += f.read() + "        // claude-panel end\n"
 PM_CMD_AT = "my $shell_cmd_map = {\n"
 PM_CMD = """    # claude-panel begin
     'claude' => {
@@ -120,6 +123,8 @@ PM_CMD = """    # claude-panel begin
 """
 PM_API_AT = "__PACKAGE__->register_method({\n    name => 'termproxy',\n"
 PM_API = r"""# claude-panel begin
+use PVE::API2::ClaudePanelFiles;
+
 __PACKAGE__->register_method({
     name => 'claude_images',
     path => 'claude_images',
@@ -149,6 +154,10 @@ __PACKAGE__->register_method({
         PVE::Tools::run_command($cmd, outfunc => sub { $out .= shift }, timeout => 10);
         return $out;
     },
+});
+__PACKAGE__->register_method({
+    subclass => 'PVE::API2::ClaudePanelFiles',
+    path => 'claude_files',
 });
 # claude-panel end
 

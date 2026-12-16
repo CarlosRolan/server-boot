@@ -14,6 +14,7 @@ if ! (cd "$B" 2>/dev/null && sha256sum --quiet -c SHA256SUMS); then
     exit 1
 fi
 cat "$B/Nodes.pm" > "$PM"; cat "$B/pvemanagerlib.js" > "$JS"
-rm -f /usr/local/bin/claude-panel
+# after Nodes.pm, which loaded the second one
+rm -f /usr/local/bin/claude-panel /usr/share/perl5/PVE/API2/ClaudePanelFiles.pm
 systemctl reload-or-restart pvedaemon pveproxy
 echo "Original panel restored (pve-manager $V). Reload the page with Ctrl+Shift+R."
