@@ -3,11 +3,11 @@
 import base64, glob, json, os, re, subprocess, sys, time
 
 CLAUDE = "/home/claude/.local/bin/claude"
-WORK = "/home/claude/servidor"
+WORK = "/home/claude/workspace"
 # Claude keeps chats per folder. New ones use WORK; /home/claude holds the older ones.
 PROJECTS = "/home/claude/.claude/projects/"
-CHATS = {PROJECTS + "-home-claude-servidor": WORK, PROJECTS + "-home-claude": "/home/claude"}
-IMAGES = WORK + "/imagenes"
+CHATS = {PROJECTS + "-home-claude-workspace": WORK, PROJECTS + "-home-claude": "/home/claude"}
+IMAGES = WORK + "/images"
 TYPES = {"png": "png", "jpg": "jpeg", "jpeg": "jpeg", "gif": "gif", "webp": "webp"}
 MAX_BYTES = 5 * 1024 * 1024
 

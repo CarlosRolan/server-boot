@@ -213,7 +213,7 @@ The script does this:
 
 1. Creates the `claude` user, with no password and no `sudo`.
 2. Installs Claude Code for that user with the official installer.
-3. Creates `/home/claude/servidor`, where chats start and files are saved.
+3. Creates `/home/claude/workspace`, where chats start and files are saved.
 4. Sets Claude to start when the server boots.
 5. Saves a copy of the original panel files and adds the tab.
 
@@ -241,7 +241,7 @@ Inside a session, press `Ctrl+b` and then `d` to go back to the list without clo
 
 - Closing the tab or the browser does **not** close Claude.
 - Each chat should have only one session. If you see `DUPLICATE`, close the extra ones.
-- The viewer on the right shows the images in `/home/claude/servidor/imagenes` (PNG, JPG, GIF or WebP, up to 5 MB, no accented letters in the name). Ask Claude to save there whatever you want to see.
+- The viewer on the right shows the images in `/home/claude/workspace/images` (PNG, JPG, GIF or WebP, up to 5 MB, no accented letters in the name). Ask Claude to save there whatever you want to see.
 
 ## B5. Tab maintenance
 

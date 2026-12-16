@@ -19,7 +19,7 @@ echo "== Claude Code"
 [[ -x $CLAUDE ]] || { echo "Claude Code was not installed."; exit 1; }
 
 echo "== Work folder"
-install -d -o claude -g claude "$H/servidor" "$H/servidor/imagenes"
+install -d -o claude -g claude "$H/workspace" "$H/workspace/images"
 
 echo "== Start at boot"
 cron=$(crontab -u claude -l 2>/dev/null || true)
@@ -27,7 +27,7 @@ if [[ $cron != *"tmux new-session -d -s claude "* ]]; then
     name=$(hostname -s)
     {
         [[ -z $cron ]] || printf '%s\n' "$cron"
-        echo "@reboot sleep 30; cd $H/servidor && PATH=$H/.local/bin:/usr/local/bin:/usr/bin:/bin tmux new-session -d -s claude 'claude --continue --remote-control $name || claude --remote-control $name'"
+        echo "@reboot sleep 30; cd $H/workspace && PATH=$H/.local/bin:/usr/local/bin:/usr/bin:/bin tmux new-session -d -s claude 'claude --continue --remote-control $name || claude --remote-control $name'"
     } | crontab -u claude -
 fi
 

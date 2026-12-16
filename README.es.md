@@ -213,7 +213,7 @@ El script hace esto:
 
 1. Crea el usuario `claude`, sin contraseña y sin `sudo`.
 2. Instala Claude Code para ese usuario con el instalador oficial.
-3. Crea `/home/claude/servidor`, donde empiezan los chats y se guardan los archivos.
+3. Crea `/home/claude/workspace`, donde empiezan los chats y se guardan los archivos.
 4. Programa el arranque de Claude al encender el servidor.
 5. Guarda una copia de los archivos originales del panel y añade la pestaña.
 
@@ -238,7 +238,7 @@ El script hace esto:
 
 - Cerrar la pestaña o el navegador **no** cierra Claude.
 - Un chat debe tener una sola sesión. Si ves `DUPLICATE`, cierra las que sobren.
-- El visor de la derecha muestra las imágenes de `/home/claude/servidor/imagenes` (PNG, JPG, GIF o WebP, hasta 5 MB, sin tildes ni ñ en el nombre). Pide a Claude que guarde ahí lo que quieras ver.
+- El visor de la derecha muestra las imágenes de `/home/claude/workspace/images` (PNG, JPG, GIF o WebP, hasta 5 MB, sin tildes ni ñ en el nombre). Pide a Claude que guarde ahí lo que quieras ver.
 
 ## B5. Mantenimiento de la pestaña
 
