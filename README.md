@@ -105,6 +105,45 @@ umount /mnt
 bash /root/server-boot/1-proxmox.sh
 ```
 
+### Qué hace: usar Proxmox sin suscripción
+
+Proxmox es gratuito, pero recién instalado busca las actualizaciones en sus repositorios de pago. Sin suscripción, `apt update` falla con `401 Unauthorized` y Proxmox no se actualiza.
+
+| Repositorio | Suscripción | El script lo deja |
+|---|---|---|
+| `pve-enterprise` | Sí | Desactivado |
+| `ceph` (enterprise) | Sí | Desactivado |
+| `pve-no-subscription` | No | Activado |
+
+El repositorio gratuito recibe los paquetes con menos pruebas que el de pago. Es lo habitual en servidores domésticos. El aviso de "No valid subscription" al entrar en el panel seguirá saliendo: es normal. Si tienes una suscripción activa, el script no cambia los repositorios.
+
+Después actualiza todo con `full-upgrade` e instala las herramientas.
+
+<details>
+<summary>Hacer el cambio de repositorios a mano</summary>
+
+Solo si no usas el script. Ejecuta esto como root en Proxmox VE 9:
+
+```bash
+cd /etc/apt/sources.list.d
+sed -i -e '/^Enabled:/d' -e '/^Types:/i Enabled: no' pve-enterprise.sources ceph.sources
+cat > pve-no-subscription.sources <<'EOF'
+Types: deb
+URIs: http://download.proxmox.com/debian/pve
+Suites: trixie
+Components: pve-no-subscription
+Signed-By: /usr/share/keyrings/proxmox-archive-keyring.gpg
+EOF
+apt update
+apt full-upgrade
+```
+
+`apt update` debe terminar sin errores 401. Si `full-upgrade` pregunta por `pve-enterprise.sources`, pulsa **N** para conservar tu versión.
+
+</details>
+
+### Durante la actualización
+
 Antes de confirmar la actualización, mira la lista de paquetes que se van a quitar. Si aparece `proxmox-ve`, responde **n** y no sigas.
 
 Comprueba las herramientas:
