@@ -306,6 +306,7 @@ It only removes the tabs. It does not delete chats or files. If the panel does n
 | A session shows as `waiting` | It is waiting for an answer. Enter it by its number and reply |
 | An upload was cut off | Upload it again. It may leave a hidden `.upload-…` file in the folder, which you can delete from the Shell |
 | The session is not in the app | Enter it and type `/remote-control` |
+| The app shows the same chat twice | Remote Control could not reconnect, so Claude made a new entry. Archive the old one in the app. Chats reopened with `r` keep their name |
 
 ---
 

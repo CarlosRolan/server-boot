@@ -117,7 +117,7 @@ def pick(text, items):
     return items[int(text) - 1] if text.isdecimal() and 1 <= int(text) <= len(items) else None
 
 
-def open_chat(chat, folder):
+def open_chat(chat, folder, title=None):
     """One chat, one tmux session: go to the running one, or start it. Returns a message if it cannot."""
     rows, running = sessions()
     if chat in running:
@@ -132,7 +132,10 @@ def open_chat(chat, folder):
         return f"'{waiting[0]}' is still starting and may hold that chat. Open it and answer it, or close it, first."
     if name in {row[2] for row in rows}:
         name += time.strftime("-%H%M%S")  # that session moved on to another chat
-    start(name, folder, "--resume", chat)
+    # The title goes to --remote-control, so the app keeps the chat's name even when the old
+    # Remote Control session cannot be reconnected and Claude creates a new one.
+    named = (title,) if title and title != "(no name)" else ()
+    start(name, folder, *named, "--resume", chat)
 
 
 def reopen():
@@ -143,7 +146,7 @@ def reopen():
         state = "OPEN, goes to its session" if chat in running else ""
         print(f"  {i})  {title:<50}  {time.strftime('%d %b %H:%M', time.localtime(when))}  {state}")
     chat = pick(input("\n  Choose, or Enter to go back: ").strip(), chats)
-    message = chat and open_chat(chat[0], chat[3])
+    message = chat and open_chat(chat[0], chat[3], chat[1])
     if message:
         input(f"\n  {message}\n  Press Enter. ")
 

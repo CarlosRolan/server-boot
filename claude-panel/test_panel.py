@@ -6,12 +6,12 @@ p = importlib.util.module_from_spec(importlib.util.spec_from_loader("panel", loa
 loader.exec_module(p)
 
 
-def run(chat, rows, running):
+def run(chat, rows, running, title=None):
     calls = []
     p.sessions = lambda: (rows, running)
     p.attach = lambda tmux: calls.append(("attach", tmux))
     p.start = lambda name, *args: calls.append(("start", name, *args))
-    return p.open_chat(chat, "/w"), calls
+    return p.open_chat(chat, "/w", title), calls
 
 
 START = "starting, or needs an answer: open it"
@@ -27,4 +27,7 @@ assert run("A", [("t", "waiting", "claude-2", "")], {"B": "claude-2"})[1] == [("
 # session named after A was switched to chat B
 _, calls = run("A", [("t", "idle", "claude-A", "")], {"B": "claude-A"})
 assert calls[0][0] == "start" and calls[0][1].startswith("claude-A-")
+# the chat's title is passed to --remote-control, so the app keeps its name
+assert run("A", [], {}, "promox shell") == (None, [("start", "claude-A", "/w", "promox shell", "--resume", "A")])
+assert run("A", [], {}, "(no name)") == (None, [("start", "claude-A", "/w", "--resume", "A")])
 print("ok")

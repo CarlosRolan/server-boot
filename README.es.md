@@ -305,6 +305,7 @@ Solo quita las pestañas. No borra chats ni archivos. Si el panel no carga, ejec
 | Una sesión sale como `waiting` | Espera una respuesta. Entra con su número y contesta |
 | Se cortó una subida | Vuelve a subir el archivo. Puede quedar un archivo oculto `.upload-…` en la carpeta, que puedes borrar desde la Shell |
 | La sesión no sale en la app | Entra en ella y escribe `/remote-control` |
+| La app muestra el mismo chat dos veces | Remote Control no pudo reconectar y Claude creó otra entrada. Archiva la vieja en la app. Los chats que reabres con `r` conservan su nombre |
 
 ---
 
