@@ -245,7 +245,7 @@ Inside a session, press `Ctrl+b` and then `d` to go back to the list without clo
 
 - Closing the tab or the browser does **not** close Claude.
 - Each chat should have only one session. If you see `DUPLICATE`, close the extra ones.
-- The viewer on the right shows the files of the chat open in the tab: images (PNG, JPG, GIF, WebP) and Markdown (`.md`, shown formatted). An image belongs to a chat when the chat names its full path; a `.md`, when the chat wrote or edited it with Claude's Write or Edit tools (not with a script). Either way it must be inside `/home/claude/workspace`, it weighs up to 5 MB and its path has no spaces or accented letters. Click a file in the list at the top to open it; the `»` arrow hides the viewer. Other open chats' files do not show; in the session list the viewer is empty. HTML inside a `.md` shows as text, and its images are not loaded.
+- The viewer on the right shows the files of the chat open in the tab: images (PNG, JPG, GIF, WebP) and Markdown (`.md`, shown formatted). An image belongs to a chat when the chat names its full path; a `.md`, when the chat wrote or edited it with Claude's Write or Edit tools (not with a script). Either way it must be inside `/home/claude/workspace`, it weighs up to 5 MB and its path has no spaces or accented letters. The open chat's name shows above its terminal. Click a file in the list at the top to open it; the `»` arrow hides the viewer. Other open chats' files do not show; in the session list the viewer is empty. HTML inside a `.md` shows as text, and its images are not loaded.
 
 ### Files tab
 

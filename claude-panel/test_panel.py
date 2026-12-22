@@ -52,8 +52,8 @@ with tempfile.TemporaryDirectory() as d:
     assert sorted(f["name"] for f in p.chat_files("A")) == ["images/a.png", "notes.md"]
     assert [f["name"] for f in p.chat_files("B")] == ["b.md"]
     p.out = lambda *cmd: "5 claude-1 9 claude-2\n" if cmd[1] == "list-clients" else ""
-    p.sessions = lambda: ([], {"A": "claude-1", "B": "claude-2"})
-    assert p.open_chat_id() == "B"  # the window used last
+    p.sessions = lambda: ([("chat A", "idle", "claude-1", ""), ("chat B", "idle", "claude-2", "")], {"A": "claude-1", "B": "claude-2"})
+    assert p.shown_chat() == ("B", "chat B")  # the window used last
     p.out = lambda *cmd: ""
-    assert p.open_chat_id() is None  # session list, no chat open
+    assert p.shown_chat() == (None, None)  # session list, no chat open
 print("viewer ok")

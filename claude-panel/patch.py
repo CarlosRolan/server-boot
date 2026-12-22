@@ -80,13 +80,16 @@ JS_BLOCK = r"""
                 });
             };
             let refresh = function (panel) {
-                if (document.hidden || panel.collapsed) {
+                if (document.hidden) {
                     return;
                 }
                 request(panel, {}, (data) => {
                     let newest = key(files[0]);
                     let current = files[pos]?.name;
-                    ({ open: opened, files } = Ext.decode(data));
+                    let title;
+                    ({ open: opened, title, files } = Ext.decode(data));
+                    // the chat's name above its terminal
+                    panel.ownerCt.down('pveNoVncConsole').setTitle(Ext.htmlEncode(title ?? 'Claude Code sessions'));
                     // jump to a new file, otherwise stay on the selected one
                     pos = key(files[0]) !== newest ? 0 : Math.max(0, files.findIndex((f) => f.name === current));
                     show(panel);

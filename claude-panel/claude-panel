@@ -17,14 +17,16 @@ WRITERS = {"Write", "Edit"}
 PART = re.compile(r"[A-Za-z0-9_][A-Za-z0-9_ .()-]*")
 
 
-def open_chat_id():
-    """The chat shown in the panel tab: the tmux session its client is attached to, or None."""
+def shown_chat():
+    """The chat shown in the panel tab, as (id, title): the tmux session its client is attached to."""
     clients = out("tmux", "list-clients", "-F", "#{client_activity} #{session_name}").split()
     if not clients:
-        return None
+        return None, None
     # one client is the normal case; with two windows, follow the one used last
     tmux = max(zip(clients[::2], clients[1::2]), key=lambda c: int(c[0]))[1]
-    return next((chat for chat, name in sessions()[1].items() if name == tmux), None)
+    rows, running = sessions()
+    chat = next((chat for chat, name in running.items() if name == tmux), None)
+    return chat, chat and next(row[0] for row in rows if row[2] == tmux)
 
 
 def chat_files(chat):
@@ -61,10 +63,10 @@ def chat_files(chat):
 
 def images(name=None):
     """Print the open chat's files as JSON, or one of them as a data URL."""
-    chat = open_chat_id()
+    chat, title = shown_chat()
     files = chat_files(chat) if chat else []
     if name is None:
-        print(json.dumps({"open": bool(chat), "files": files}))
+        print(json.dumps({"open": bool(chat), "title": title, "files": files}))
         return
     kind = next((f["type"] for f in files if f["name"] == name), None)
     if not kind:
