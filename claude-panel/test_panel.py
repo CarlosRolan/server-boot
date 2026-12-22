@@ -31,3 +31,26 @@ assert calls[0][0] == "start" and calls[0][1].startswith("claude-A-")
 assert run("A", [], {}, "promox shell") == (None, [("start", "claude-A", "/w", "promox shell", "--resume", "A")])
 assert run("A", [], {}, "(no name)") == (None, [("start", "claude-A", "/w", "--resume", "A")])
 print("ok")
+
+# the viewer: only files named in the open chat, only inside the workspace
+import tempfile
+with tempfile.TemporaryDirectory() as d:
+    p.WORK, p.CHATS = d + "/w", {d + "/p": d + "/w"}
+    os.makedirs(d + "/w/images"); os.makedirs(d + "/p/A/subagents"); os.makedirs(d + "/p/B")
+    for name in ("images/a.png", "notes.md", "b.md", "big.md"):
+        open(f"{d}/w/{name}", "w").write("x")
+    os.truncate(d + "/w/big.md", p.MAX_BYTES + 1)
+    os.symlink("/etc/hostname", d + "/w/out.md")
+    w = "/home/claude/workspace/"
+    p.MENTION = p.re.compile(p.MENTION.pattern.replace(w, p.re.escape(d + "/w/")), p.re.I)
+    open(d + "/p/A.jsonl", "w").write(f'{{"x": "see {d}/w/images/a.png, {d}/w/out.md {d}/w/big.md {d}/w/gone.md"}}')
+    open(d + "/p/A/subagents/s.jsonl", "w").write(f'"{d}/w/notes.md"')
+    open(d + "/p/B.jsonl", "w").write(f'"{d}/w/b.md"')
+    assert sorted(f["name"] for f in p.chat_files("A")) == ["images/a.png", "notes.md"]
+    assert [f["name"] for f in p.chat_files("B")] == ["b.md"]
+    p.out = lambda *cmd: "5 claude-1 9 claude-2\n" if cmd[1] == "list-clients" else ""
+    p.sessions = lambda: ([], {"A": "claude-1", "B": "claude-2"})
+    assert p.open_chat_id() == "B"  # the window used last
+    p.out = lambda *cmd: ""
+    assert p.open_chat_id() is None  # session list, no chat open
+print("viewer ok")

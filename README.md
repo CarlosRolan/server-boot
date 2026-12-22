@@ -177,14 +177,14 @@ python3 -m venv .venv
 Adds [Claude Code](https://code.claude.com/docs) to an existing Proxmox VE 9:
 
 - Claude Code **on the server itself**, with a separate user and no root.
-- A **Claude Code** tab in the panel, with a session picker and an image viewer.
+- A **Claude Code** tab in the panel, with a session picker and a viewer for the open chat's files.
 - A **Files** tab: a file explorer for the server.
 - Remote control from the Claude app or [claude.ai/code](https://claude.ai/code).
 - One command to go back to the original Proxmox panel.
 
 ```text
 ┌──────────────┬───────────────────────────┬─────────────────────┐
-│ Search       │                           │ Images              │
+│ Search       │                           │ Chat files          │
 │ Claude Code ◄│   Claude terminal         │ ┌─────────────────┐ │
 │ Files        │                           │ │   image.png     │ │
 │ Summary      │                           │ └─────────────────┘ │
@@ -244,7 +244,7 @@ Inside a session, press `Ctrl+b` and then `d` to go back to the list without clo
 
 - Closing the tab or the browser does **not** close Claude.
 - Each chat should have only one session. If you see `DUPLICATE`, close the extra ones.
-- The viewer on the right shows the images in `/home/claude/workspace/images` (PNG, JPG, GIF or WebP, up to 5 MB, no accented letters in the name). Ask Claude to save there whatever you want to see.
+- The viewer on the right shows the files of the chat open in the tab: images (PNG, JPG, GIF, WebP) and Markdown (`.md`, shown formatted). A file belongs to a chat when the chat names its full path, it is inside `/home/claude/workspace`, it weighs up to 5 MB and its path has no spaces or accented letters. Other open chats' files do not show; in the session list the viewer is empty. HTML inside a `.md` shows as text, and its images are not loaded.
 
 ### Files tab
 
@@ -290,7 +290,7 @@ It only removes the tabs. It does not delete chats or files. If the panel does n
 - `claude` has no password and no `sudo`. It cannot change the system or manage Proxmox.
 - Anything that needs root is given to you as a command, and you decide whether to run it in the Shell. Read it first.
 - The scripts that root runs are in `/opt/claude-panel`, where `claude` cannot write.
-- Only `root@pam` can see the tabs, the images and the files.
+- Only `root@pam` can see the tabs, the viewer and the files.
 - The Files tab works as root, like the Proxmox Shell: it can read everything on the server and add files to any folder.
 
 **Do not open port 8006 to the internet.** To connect from outside, use a VPN. Remote Control does not need open ports.
@@ -314,7 +314,7 @@ It only removes the tabs. It does not delete chats or files. If the panel does n
 
 - Proxmox VE 9.3.1 (Debian 13) and Claude Code 2.1.348, in December 2026.
 - The Claude Code tab works on a real server. The Files tab was tested in a browser against the Proxmox code, in an isolated copy. Both scripts were tested end to end on a clean, isolated Debian 13, but **not yet on a new installation from the ISO**.
-- Session picker tests: `python3 claude-panel/test_panel.py`
+- Session picker and viewer tests: `python3 claude-panel/test_panel.py` and `node claude-panel/test_markdown.js`
 - File explorer tests, as root on Proxmox: `perl -T claude-panel/test_files.pl`
 
 ## License

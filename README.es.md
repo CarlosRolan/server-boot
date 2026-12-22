@@ -177,14 +177,14 @@ python3 -m venv .venv
 Añade [Claude Code](https://code.claude.com/docs) a un Proxmox VE 9 ya instalado:
 
 - Claude Code **en el propio servidor**, con un usuario aparte y sin root.
-- Una pestaña **Claude Code** en el panel, con selector de sesiones y visor de imágenes.
+- Una pestaña **Claude Code** en el panel, con selector de sesiones y visor de los archivos del chat abierto.
 - Una pestaña **Files**: un explorador de archivos del servidor.
 - Control remoto desde la app de Claude o [claude.ai/code](https://claude.ai/code).
 - Un comando para volver al panel original de Proxmox.
 
 ```text
 ┌──────────────┬───────────────────────────┬─────────────────────┐
-│ Search       │                           │ Images              │
+│ Search       │                           │ Chat files          │
 │ Claude Code ◄│   Terminal de Claude      │ ┌─────────────────┐ │
 │ Files        │                           │ │   imagen.png    │ │
 │ Summary      │                           │ └─────────────────┘ │
@@ -241,7 +241,7 @@ El script hace esto:
 
 - Cerrar la pestaña o el navegador **no** cierra Claude.
 - Un chat debe tener una sola sesión. Si ves `DUPLICATE`, cierra las que sobren.
-- El visor de la derecha muestra las imágenes de `/home/claude/workspace/images` (PNG, JPG, GIF o WebP, hasta 5 MB, sin tildes ni ñ en el nombre). Pide a Claude que guarde ahí lo que quieras ver.
+- El visor de la derecha muestra los archivos del chat abierto en la pestaña: imágenes (PNG, JPG, GIF, WebP) y Markdown (`.md`, con formato). Un archivo es de un chat si el chat nombra su ruta completa, está dentro de `/home/claude/workspace`, pesa hasta 5 MB y su ruta no tiene espacios, tildes ni ñ. Los archivos de otros chats abiertos no salen; en la lista de sesiones el visor está vacío. El HTML dentro de un `.md` se ve como texto y sus imágenes no se cargan.
 
 ### Pestaña Files
 
@@ -289,7 +289,7 @@ Solo quita las pestañas. No borra chats ni archivos. Si el panel no carga, ejec
 - `claude` no tiene contraseña ni `sudo`. No puede cambiar el sistema ni administrar Proxmox.
 - Lo que necesite root te lo da como comando, y tú decides si lo ejecutas en la Shell. Léelo antes.
 - Los scripts que ejecuta root están en `/opt/claude-panel`, donde `claude` no puede escribir.
-- Solo `root@pam` ve las pestañas, las imágenes y los archivos.
+- Solo `root@pam` ve las pestañas, el visor y los archivos.
 - La pestaña Files funciona como root, igual que la Shell de Proxmox: puede leer todo el servidor y añadir archivos en cualquier carpeta.
 
 **No abras el puerto 8006 a internet.** Para entrar desde fuera, usa una VPN. Remote Control no necesita abrir puertos.
@@ -313,7 +313,7 @@ Solo quita las pestañas. No borra chats ni archivos. Si el panel no carga, ejec
 
 - Proxmox VE 9.3.1 (Debian 13) y Claude Code 2.1.348, en diciembre de 2026.
 - La pestaña Claude Code funciona en un servidor real. La pestaña Files se ha probado en un navegador con el código de Proxmox, en una copia aislada. Los dos scripts se han probado de principio a fin en un Debian 13 limpio y aislado, pero **todavía no en una instalación nueva desde la ISO**.
-- Pruebas del selector: `python3 claude-panel/test_panel.py`
+- Pruebas del selector y del visor: `python3 claude-panel/test_panel.py` y `node claude-panel/test_markdown.js`
 - Pruebas del explorador, como root en Proxmox: `perl -T claude-panel/test_files.pl`
 
 ## Licencia

@@ -1,5 +1,5 @@
 #!/usr/bin/python3
-"""Session picker and image source for the Proxmox "Claude Code" tab. Runs as user claude."""
+"""Session picker and file viewer source for the Proxmox "Claude Code" tab. Runs as user claude."""
 import base64, glob, json, os, re, subprocess, sys, time
 
 CLAUDE = "/home/claude/.local/bin/claude"
@@ -7,30 +7,57 @@ WORK = "/home/claude/workspace"
 # Claude keeps chats per folder. New ones use WORK; /home/claude holds the older ones.
 PROJECTS = "/home/claude/.claude/projects/"
 CHATS = {PROJECTS + "-home-claude-workspace": WORK, PROJECTS + "-home-claude": "/home/claude"}
-IMAGES = WORK + "/images"
-TYPES = {"png": "png", "jpg": "jpeg", "jpeg": "jpeg", "gif": "gif", "webp": "webp"}
+TYPES = {"png": "image/png", "jpg": "image/jpeg", "jpeg": "image/jpeg", "gif": "image/gif",
+         "webp": "image/webp", "md": "text/markdown"}
 MAX_BYTES = 5 * 1024 * 1024
+# shortcut: no spaces in paths, so a path cannot run into the next words; allow them if needed
+MENTION = re.compile(r"/home/claude/workspace/[A-Za-z0-9_./()-]+?\.(?:png|jpe?g|gif|webp|md)(?![A-Za-z0-9])", re.I)
+PART = re.compile(r"[A-Za-z0-9_][A-Za-z0-9_ .()-]*")
+
+
+def open_chat_id():
+    """The chat shown in the panel tab: the tmux session its client is attached to, or None."""
+    clients = out("tmux", "list-clients", "-F", "#{client_activity} #{session_name}").split()
+    if not clients:
+        return None
+    # one client is the normal case; with two windows, follow the one used last
+    tmux = max(zip(clients[::2], clients[1::2]), key=lambda c: int(c[0]))[1]
+    return next((chat for chat, name in sessions()[1].items() if name == tmux), None)
+
+
+def chat_files(chat):
+    """Files of WORK whose full path appears in the chat, newest first."""
+    paths = [p for folder in CHATS for p in glob.glob(f"{folder}/{chat}.jsonl") + glob.glob(f"{folder}/{chat}/subagents/*.jsonl")]
+    found = set()
+    for path in paths:
+        with open(path, encoding="utf-8", errors="replace") as f:
+            found.update(MENTION.findall(f.read()))
+    files = []
+    for path in found:
+        name = os.path.relpath(path, WORK)
+        real = os.path.realpath(path)
+        # same names the API accepts; links must not lead out of WORK
+        if not all(PART.fullmatch(part) for part in name.split("/")) or not real.startswith(WORK + "/"):
+            continue
+        if os.path.isfile(real) and os.path.getsize(real) <= MAX_BYTES:
+            files.append({"name": name, "mtime": int(os.path.getmtime(real) * 1000),
+                          "type": TYPES[name.rpartition(".")[2].lower()]})
+    return sorted(files, key=lambda f: f["mtime"], reverse=True)[:100]
 
 
 def images(name=None):
-    """Print the image list as JSON, newest first, or one image as a data URL."""
-    files = []
-    for f in os.scandir(IMAGES) if os.path.isdir(IMAGES) else []:
-        ext = f.name.rpartition(".")[2].lower()
-        # same names the API accepts
-        if re.fullmatch(r"[A-Za-z0-9_][A-Za-z0-9_ .()-]*", f.name) and ext in TYPES and f.is_file():
-            if f.stat().st_size <= MAX_BYTES:
-                files.append({"name": f.name, "mtime": f.stat().st_mtime_ns // 1000000, "type": TYPES[ext]})
-    files.sort(key=lambda f: f["mtime"], reverse=True)
+    """Print the open chat's files as JSON, or one of them as a data URL."""
+    chat = open_chat_id()
+    files = chat_files(chat) if chat else []
     if name is None:
-        print(json.dumps(files[:100]))
+        print(json.dumps({"open": bool(chat), "files": files}))
         return
     kind = next((f["type"] for f in files if f["name"] == name), None)
     if not kind:
-        sys.exit("image not found")
-    with open(os.path.join(IMAGES, name), "rb") as f:
+        sys.exit("file not found in the open chat")
+    with open(os.path.join(WORK, name), "rb") as f:
         data = base64.b64encode(f.read()).decode()
-    print(f"data:image/{kind};base64,")
+    print(f"data:{kind};base64,")
     # short lines: Proxmox reads the output line by line and joins it
     for i in range(0, len(data), 4000):
         print(data[i:i + 4000])

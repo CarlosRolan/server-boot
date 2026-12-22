@@ -11,7 +11,29 @@ JS_BLOCK = r"""
             let pos = 0;
             let shown = '';
             let timer;
+            let opened = false;
             let key = (f) => (f ? `${f.name}/${f.mtime}` : '');
+            let markdown = function (text) {
+                // HTML inside the file is shown as text; images are not loaded, only their alt text
+                let renderer = new marked.Renderer();
+                renderer.html = (html) => Ext.htmlEncode(html);
+                renderer.image = (href, title, alt) => alt;
+                renderer.link = (href, title, text) =>
+                    /^https?:\/\//i.test(href) ? `<a href="${Ext.htmlEncode(href)}" target="_blank">${text}</a>` : text;
+                let html = marked.parse(text, { renderer, gfm: true, headerIds: false, mangle: false });
+                return `<div class="pmx-md">${Proxmox.Markdown.sanitizeHTML(html)}</div>`;
+            };
+            let display = function (panel, data) {
+                let view = panel.down('#view');
+                if (!data?.startsWith('data:text/markdown;base64,')) {
+                    view.setActiveItem(0);
+                    panel.down('image').setSrc(data);
+                    return;
+                }
+                let bytes = Uint8Array.from(atob(data.slice(data.indexOf(',') + 1)), (c) => c.charCodeAt(0));
+                view.setActiveItem(1);
+                panel.down('#md').update(markdown(new TextDecoder().decode(bytes)));
+            };
             let request = (panel, params, success) =>
                 Proxmox.Utils.API2Request({
                     url: `/nodes/${nodename}/claude_images`,
@@ -28,7 +50,11 @@ JS_BLOCK = r"""
                 panel
                     .down('#name')
                     .setText(
-                        file ? `${Ext.htmlEncode(file.name)} (${pos + 1}/${files.length})` : 'No images',
+                        file
+                            ? `${Ext.htmlEncode(file.name)} (${pos + 1}/${files.length})`
+                            : opened
+                              ? 'No files in this chat'
+                              : 'No chat open',
                     );
                 if (key(file) === shown) {
                     return;
@@ -36,12 +62,12 @@ JS_BLOCK = r"""
                 shown = key(file);
                 let wanted = shown;
                 if (!file) {
-                    panel.down('image').setSrc('');
+                    display(panel, '');
                     return;
                 }
                 request(panel, { name: file.name }, (data) => {
                     if (wanted === shown) {
-                        panel.down('image').setSrc(data);
+                        display(panel, data);
                     }
                 });
             };
@@ -52,7 +78,7 @@ JS_BLOCK = r"""
                 request(panel, {}, (data) => {
                     let newest = key(files[0]);
                     let current = files[pos]?.name;
-                    files = Ext.decode(data);
+                    ({ open: opened, files } = Ext.decode(data));
                     // jump to a new image, otherwise stay on the selected one
                     pos = key(files[0]) !== newest ? 0 : Math.max(0, files.findIndex((f) => f.name === current));
                     show(panel);
@@ -86,12 +112,22 @@ JS_BLOCK = r"""
                         xtype: 'panel',
                         region: 'east',
                         itemId: 'claudeImages',
-                        title: 'Images',
+                        title: 'Chat files',
                         width: '40%',
                         split: true,
                         collapsible: true,
                         layout: 'fit',
-                        items: [{ xtype: 'image', alt: '', style: { 'object-fit': 'contain' } }],
+                        items: [
+                            {
+                                xtype: 'container',
+                                itemId: 'view',
+                                layout: 'card',
+                                items: [
+                                    { xtype: 'image', alt: '', style: { 'object-fit': 'contain' } },
+                                    { xtype: 'component', itemId: 'md', scrollable: true, padding: 10 },
+                                ],
+                            },
+                        ],
                         bbar: [
                             { itemId: 'newer', iconCls: 'fa fa-chevron-left', tooltip: 'Newer', handler: move(-1) },
                             '->',
@@ -132,12 +168,12 @@ __PACKAGE__->register_method({
     protected => 1,
     proxyto => 'node',
     # No 'permissions' entry: Proxmox then allows only root@pam.
-    description => "List Claude's images as JSON, or get one as a data URL.",
+    description => "List the files of the chat open in the tab as JSON, or get one as a data URL.",
     parameters => {
         additionalProperties => 0,
         properties => {
             node => get_standard_option('pve-node'),
-            name => { type => 'string', optional => 1, maxLength => 200 },
+            name => { type => 'string', optional => 1, maxLength => 500 },
         },
     },
     returns => { type => 'string' },
@@ -146,8 +182,9 @@ __PACKAGE__->register_method({
         # Files are read as user claude, so a link there cannot expose root's files.
         my $cmd = ['/usr/sbin/runuser', '-u', 'claude', '--', '/usr/local/bin/claude-panel', '--images'];
         if (defined($param->{name})) {
-            $param->{name} =~ m/^([A-Za-z0-9_][A-Za-z0-9_ .()-]*)$/
-                or raise_param_exc({ name => 'invalid image name' });
+            # a path inside the workspace; claude-panel only serves files of the open chat
+            $param->{name} =~ m{^((?:[A-Za-z0-9_][A-Za-z0-9_ .()-]*/)*[A-Za-z0-9_][A-Za-z0-9_ .()-]*)$}
+                or raise_param_exc({ name => 'invalid file name' });
             push @$cmd, $1;
         }
         my $out = '';
