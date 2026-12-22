@@ -11,7 +11,9 @@ TYPES = {"png": "image/png", "jpg": "image/jpeg", "jpeg": "image/jpeg", "gif": "
          "webp": "image/webp", "md": "text/markdown"}
 MAX_BYTES = 5 * 1024 * 1024
 # shortcut: no spaces in paths, so a path cannot run into the next words; allow them if needed
-MENTION = re.compile(r"/home/claude/workspace/[A-Za-z0-9_./()-]+?\.(?:png|jpe?g|gif|webp|md)(?![A-Za-z0-9])", re.I)
+MENTION = re.compile(r"/home/claude/workspace/[A-Za-z0-9_./()-]+?\.(?:png|jpe?g|gif|webp)(?![A-Za-z0-9])", re.I)
+# Markdown only when the chat wrote it: many chats read the same README files
+WRITERS = {"Write", "Edit"}
 PART = re.compile(r"[A-Za-z0-9_][A-Za-z0-9_ .()-]*")
 
 
@@ -26,12 +28,24 @@ def open_chat_id():
 
 
 def chat_files(chat):
-    """Files of WORK whose full path appears in the chat, newest first."""
+    """Images of WORK whose full path the chat names, and .md files it wrote, newest first."""
     paths = [p for folder in CHATS for p in glob.glob(f"{folder}/{chat}.jsonl") + glob.glob(f"{folder}/{chat}/subagents/*.jsonl")]
     found = set()
     for path in paths:
         with open(path, encoding="utf-8", errors="replace") as f:
-            found.update(MENTION.findall(f.read()))
+            for line in f:
+                found.update(MENTION.findall(line))
+                if '"tool_use"' not in line:
+                    continue
+                try:
+                    content = json.loads(line).get("message", {}).get("content")
+                except ValueError:
+                    continue
+                for item in content if isinstance(content, list) else []:
+                    path = isinstance(item, dict) and item.get("type") == "tool_use" and item.get("name") in WRITERS \
+                        and str((item.get("input") or {}).get("file_path", ""))
+                    if path and path.lower().endswith(".md") and path.startswith(WORK + "/"):
+                        found.add(path)
     files = []
     for path in found:
         name = os.path.relpath(path, WORK)
