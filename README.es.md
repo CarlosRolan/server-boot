@@ -184,11 +184,12 @@ Añade [Claude Code](https://code.claude.com/docs) a un Proxmox VE 9 ya instalad
 
 ```text
 ┌──────────────┬───────────────────────────┬─────────────────────┐
-│ Search       │                           │ Chat files          │
-│ Claude Code ◄│   Terminal de Claude      │ ┌─────────────────┐ │
-│ Files        │                           │ │   imagen.png    │ │
-│ Summary      │                           │ └─────────────────┘ │
-│ Shell        │                           │  <   imagen.png   > │
+│ Search       │                           │ Chat files        » │
+│ Claude Code ◄│   Terminal de Claude      │ ▸ images/a.png      │
+│ Files        │                           │   notas.md          │
+│ Summary      │                           │ ┌─────────────────┐ │
+│ Shell        │                           │ │ archivo elegido │ │
+│              │                           │ └─────────────────┘ │
 └──────────────┴───────────────────────────┴─────────────────────┘
 ```
 
@@ -241,7 +242,7 @@ El script hace esto:
 
 - Cerrar la pestaña o el navegador **no** cierra Claude.
 - Un chat debe tener una sola sesión. Si ves `DUPLICATE`, cierra las que sobren.
-- El visor de la derecha muestra los archivos del chat abierto en la pestaña: imágenes (PNG, JPG, GIF, WebP) y Markdown (`.md`, con formato). Una imagen es de un chat si el chat nombra su ruta completa; un `.md`, si el chat lo creó o editó con las herramientas Write o Edit de Claude (no con un script). En los dos casos debe estar dentro de `/home/claude/workspace`, pesa hasta 5 MB y su ruta no tiene espacios, tildes ni ñ. Los archivos de otros chats abiertos no salen; en la lista de sesiones el visor está vacío. El HTML dentro de un `.md` se ve como texto y sus imágenes no se cargan.
+- El visor de la derecha muestra los archivos del chat abierto en la pestaña: imágenes (PNG, JPG, GIF, WebP) y Markdown (`.md`, con formato). Una imagen es de un chat si el chat nombra su ruta completa; un `.md`, si el chat lo creó o editó con las herramientas Write o Edit de Claude (no con un script). En los dos casos debe estar dentro de `/home/claude/workspace`, pesa hasta 5 MB y su ruta no tiene espacios, tildes ni ñ. Pulsa un archivo de la lista de arriba para abrirlo; la flecha `»` oculta el visor. Los archivos de otros chats abiertos no salen; en la lista de sesiones el visor está vacío. El HTML dentro de un `.md` se ve como texto y sus imágenes no se cargan.
 
 ### Pestaña Files
 

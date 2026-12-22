@@ -45,13 +45,21 @@ JS_BLOCK = r"""
                 });
             let show = function (panel) {
                 let file = files[pos];
-                panel.down('#newer').setDisabled(pos <= 0);
-                panel.down('#older').setDisabled(pos >= files.length - 1);
+                let list = panel.down('#list');
+                let names = files.map(key).join('/');
+                // reload the list only when it changes, so it keeps its scroll position
+                if (list.loaded !== names) {
+                    list.loaded = names;
+                    list.getStore().loadData(files);
+                }
+                if (file) {
+                    list.getSelectionModel().select(pos, false, true);
+                }
                 panel
                     .down('#name')
                     .setText(
                         file
-                            ? `${Ext.htmlEncode(file.name)} (${pos + 1}/${files.length})`
+                            ? `${pos + 1}/${files.length}`
                             : opened
                               ? 'No files in this chat'
                               : 'No chat open',
@@ -79,16 +87,11 @@ JS_BLOCK = r"""
                     let newest = key(files[0]);
                     let current = files[pos]?.name;
                     ({ open: opened, files } = Ext.decode(data));
-                    // jump to a new image, otherwise stay on the selected one
+                    // jump to a new file, otherwise stay on the selected one
                     pos = key(files[0]) !== newest ? 0 : Math.max(0, files.findIndex((f) => f.name === current));
                     show(panel);
                 });
             };
-            let move = (step) =>
-                function (button) {
-                    pos += step;
-                    show(button.up('#claudeImages'));
-                };
             me.items.push({
                 xtype: 'panel',
                 title: 'Claude Code',
@@ -116,10 +119,34 @@ JS_BLOCK = r"""
                         width: '40%',
                         split: true,
                         collapsible: true,
-                        layout: 'fit',
+                        layout: 'border',
                         items: [
                             {
+                                xtype: 'grid',
+                                region: 'north',
+                                itemId: 'list',
+                                height: '30%',
+                                split: true,
+                                hideHeaders: true,
+                                store: { fields: ['name', 'mtime', 'type'], data: [] },
+                                columns: [
+                                    {
+                                        dataIndex: 'name',
+                                        flex: 1,
+                                        renderer: (name, meta, record) =>
+                                            `<i class="fa fa-file-${record.get('type').startsWith('image/') ? 'image' : 'text'}-o"></i> ${Ext.htmlEncode(name)}`,
+                                    },
+                                ],
+                                listeners: {
+                                    select: function (model, record, index) {
+                                        pos = index;
+                                        show(this.up('#claudeImages'));
+                                    },
+                                },
+                            },
+                            {
                                 xtype: 'container',
+                                region: 'center',
                                 itemId: 'view',
                                 layout: 'card',
                                 items: [
@@ -128,13 +155,7 @@ JS_BLOCK = r"""
                                 ],
                             },
                         ],
-                        bbar: [
-                            { itemId: 'newer', iconCls: 'fa fa-chevron-left', tooltip: 'Newer', handler: move(-1) },
-                            '->',
-                            { xtype: 'tbtext', itemId: 'name', text: '' },
-                            '->',
-                            { itemId: 'older', iconCls: 'fa fa-chevron-right', tooltip: 'Older', handler: move(1) },
-                        ],
+                        bbar: ['->', { xtype: 'tbtext', itemId: 'name', text: '' }, '->'],
                         listeners: {
                             boxready: function (panel) {
                                 shown = ''; // reopening the tab creates an empty image
