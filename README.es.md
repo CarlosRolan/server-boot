@@ -6,12 +6,13 @@ Punto de partida para montar un servidor **Proxmox VE 9** con **Claude Code** in
 
 > Proyecto personal, **no oficial**. No está afiliado a Proxmox ni a Anthropic. Modifica dos archivos del panel web de Proxmox; guarda antes los originales y se puede deshacer con un comando. Úsalo bajo tu responsabilidad.
 
-El repo tiene **dos partes independientes**:
+El repo tiene **tres partes independientes**:
 
 | | Qué es | Para quién |
 |---|---|---|
 | **[Parte A](#parte-a-instalar-proxmox)** | Instalación básica de Proxmox VE 9, sin suscripción | Tienes una máquina vacía |
 | **[Parte B](#parte-b-pestaña-claude-code)** | Claude Code en el panel web y un explorador de archivos del servidor | Ya tienes Proxmox VE 9 funcionando |
+| **[Parte C](#parte-c-agente-de-ia-local)** | Guía: un modelo de IA local que puede leer el estado de tu servidor | Quieres una IA que funcione en tu propia máquina |
 
 Si ya tienes Proxmox, ve directo a la parte B.
 
@@ -20,6 +21,7 @@ Si ya tienes Proxmox, ve directo a la parte B.
 | `1-proxmox.sh` | A | Repositorios sin suscripción, actualización completa y herramientas (Node, npm, Python, git, tmux, curl) |
 | `2-claude.sh` | B | Usuario `claude`, Claude Code, carpeta de trabajo, arranque automático y pestañas |
 | `claude-panel/` | B | Las pestañas: selector, explorador de archivos, parche del panel, instalador y restauración |
+| `examples/` | C | Configuración de ejemplo: servicio del modelo y firewall de la API |
 
 ## Importante: hay que ejecutar los scripts
 
@@ -164,6 +166,15 @@ python3 -m venv .venv
 
 **Mover el servidor a otra red.** La IP es fija. Antes de moverlo, cambia `address` y `gateway` en `/etc/network/interfaces` y la IP en `/etc/hosts`. Si no, necesitarás pantalla y teclado.
 
+**Consejos de red.**
+
+- Pon una IP fija a cada contenedor. Un contenedor que toma su dirección de un servidor DHCP que no controlas pierde la IPv4 cuando ese servidor falla, y `pct reboot` no lo arregla.
+- Un contenedor que no debe salir a internet lleva IP fija y ninguna puerta de enlace.
+- Copia `/etc/network/interfaces` antes de editarlo y aplícalo con `ifreload -a`.
+- Para conservar las direcciones viejas tras una mudanza, añade el nuevo rango como segunda dirección de `vmbr0`. Los contenedores que necesitan internet llevan una segunda tarjeta, `eth1`, por DHCP del router. Reserva la IP del servidor en el router.
+- Con dos direcciones en `vmbr0`, no edites `vmbr0` en el panel: puede borrar una de ellas.
+- Si reinicias un firewall por SSH, puede cortar tu propia sesión y dejar el comando colgado. Reinícialo al final o con `timeout`.
+
 ## A5. Problemas de Proxmox
 
 | Problema | Solución |
@@ -241,6 +252,7 @@ El script hace esto:
 | `Ctrl+b` y luego `d` | Volver a la lista sin cerrar la sesión |
 
 - Cerrar la pestaña o el navegador **no** cierra Claude.
+- Las sesiones siguen abiertas hasta que escribes `/exit`, las cierras con `x` o apagas el servidor. Tras un reinicio solo se abre un chat solo: reabre los demás con `r`.
 - Un chat debe tener una sola sesión. Si ves `DUPLICATE`, cierra las que sobren.
 - El visor de la derecha muestra los archivos del chat abierto en la pestaña: imágenes (PNG, JPG, GIF, WebP) y Markdown (`.md`, con formato). Una imagen es de un chat si el chat nombra su ruta completa; un `.md`, si el chat lo creó o editó con las herramientas Write o Edit de Claude (no con un script). En los dos casos debe estar dentro de `/home/claude/workspace`, pesa hasta 5 MB y su ruta no tiene espacios, tildes ni ñ. El nombre del chat abierto sale encima de su terminal. Pulsa un archivo de la lista de arriba para abrirlo; la flecha `»` oculta el visor. Los archivos de otros chats abiertos no salen; en la lista de sesiones el visor está vacío. El HTML dentro de un `.md` se ve como texto y sus imágenes no se cargan.
 
@@ -310,12 +322,118 @@ Solo quita las pestañas. No borra chats ni archivos. Si el panel no carga, ejec
 
 ---
 
+# Parte C: agente de IA local
+
+Es una guía, no un instalador: el modelo y los tamaños adecuados dependen de tu máquina. Describe un montaje que funciona en un servidor sin tarjeta gráfica. Usa tres piezas, cada una en su contenedor:
+
+| Pieza | Qué hace | Llega a |
+|---|---|---|
+| **Modelo** | `llama.cpp` ejecuta el modelo | Solo a sí mismo: escucha en `127.0.0.1` |
+| **Chat privado** | Página web con contraseña, en el contenedor del modelo | El modelo y la API |
+| **API de solo lectura** | Lee el estado de Proxmox y de los contenedores | Las máquinas que lee, con claves que solo pueden leer |
+
+El modelo nunca recibe una clave ni una contraseña. Solo escribe texto; el chat lee ese texto y pide los datos a la API.
+
+```text
+navegador ──contraseña──► chat ──► modelo (127.0.0.1)
+                           │
+                           └──clave API──► API de lectura ──► Proxmox (token de solo lectura)
+                                                          └─► contenedores (SSH de solo lectura)
+```
+
+## C1. Elegir el tamaño del modelo
+
+- El archivo del modelo más su contexto deben caber en la memoria, con margen para tus otros contenedores.
+- Sin tarjeta gráfica, un modelo de mezcla de expertos (MoE) con pocos parámetros activos responde mucho más rápido que uno denso del mismo tamaño.
+- Mide antes de decidir: en un procesador, escribir es varias veces más lento que leer la pregunta.
+- Usa tantos hilos como núcleos des al contenedor.
+- Da al contenedor prioridad baja de CPU (`--cpuunits`), para que tus otros servicios vayan primero.
+
+## C2. Crear el contenedor del modelo
+
+Como `root` en la Shell. El ID, los tamaños y la IP son de ejemplo. Descarga antes la plantilla de Debian en **local → CT Templates**; su nombre exacto cambia con cada versión (`pveam list local`):
+
+```bash
+pct create 200 local:vztmpl/debian-13-standard_13.6-1_amd64.tar.zst \
+  --hostname llm --password \
+  --cores 4 --cpulimit 4 --cpuunits 50 --memory 16384 --swap 4096 \
+  --rootfs local-lvm:40 \
+  --net0 name=eth0,bridge=vmbr0,ip=192.168.1.21/24 \
+  --unprivileged 1 --features nesting=1 --onboot 1
+```
+
+No lleva `gw=`: el contenedor no tiene ruta a internet. Descarga `llama.cpp` y el modelo en el host y cópialos dentro con `pct push`.
+
+1. Descomprime `llama.cpp` en `/opt/llama.cpp` y el modelo (`.gguf`) en `/opt/models`.
+2. Instala `libgomp1`. Sin él, el servicio falla con `libgomp.so.1: cannot open shared object file`.
+3. Crea un usuario de sistema `llm`. El modelo nunca corre como `root`.
+4. Copia [`examples/llama-server.service`](examples/llama-server.service) a `/etc/systemd/system/`, cambia el nombre del modelo y arráncalo:
+
+```bash
+systemctl daemon-reload && systemctl enable --now llama-server
+```
+
+## C3. Chat privado
+
+Escríbelo tú, o pide a Claude que lo escriba con estas reglas:
+
+- Su propio usuario de sistema, puerto y servicio `systemd`, separados del modelo.
+- Una contraseña de al menos 12 caracteres, guardada solo como hash (por ejemplo `scrypt`). Bloquea una dirección unos minutos tras varios fallos.
+- Cookie de sesión `HttpOnly` y `SameSite=Strict`, y una Content Security Policy estricta.
+- La clave de la API en un archivo que el usuario `llm` no pueda leer.
+- El modelo solo ve una lista fija de herramientas, con cada argumento comprobado contra una lista. Limita las lecturas por pregunta.
+- El texto que devuelven las herramientas son datos, nunca instrucciones.
+- Una pregunta cada vez: un procesador no puede responder dos a la vez.
+- Usa HTTP sin cifrar, así que déjalo en tu red local. Nunca abras su puerto a internet.
+
+## C4. API de solo lectura
+
+Un contenedor pequeño (1 núcleo, 512 MB, sin puerta de enlace) guarda las únicas claves. Si alguien ataca el chat, solo puede leer lo que la API ofrece.
+
+**Proxmox.** Un token con el rol `PVEAuditor`, que solo puede leer:
+
+```bash
+pveum user add agent@pve
+pveum user token add agent@pve read --privsep 1
+pveum acl modify / --tokens 'agent@pve!read' --roles PVEAuditor
+```
+
+El secreto del token se muestra una sola vez. Pégalo directamente en el contenedor de la API, nunca en un chat ni en Git.
+
+**Contenedores.** En cada uno, un usuario sin contraseña ni `sudo` cuya clave SSH solo puede ejecutar un programa, y solo desde la dirección de la API:
+
+```text
+restrict,from="192.168.1.22",command="/usr/local/sbin/read-only" ssh-ed25519 AAAA... api
+```
+
+- Haz a `root` dueño del home de ese usuario y de su `.ssh`, para que no pueda cambiar su propia clave.
+- El programa acepta una lista corta de preguntas (resumen, servicios fallidos, estado y log de un servicio permitido) y rechaza todo lo demás.
+- Usa `systemctl show`, no `systemctl status`: `status` muestra los argumentos de los procesos, que pueden llevar contraseñas. Oculta contraseñas y tokens en los logs antes de que salgan de la máquina.
+
+**Firewall.** Su puerto solo para el contenedor del modelo, y SSH solo para el host: mira [`examples/nftables-api.conf`](examples/nftables-api.conf). Compruébalo con `nft -c -f` antes de aplicarlo.
+
+## C5. Antes de dejar que la IA cambie cosas
+
+- Cada cambio espera tu aprobación: ves la máquina, el comando exacto y el motivo.
+- La API comprueba la aprobación, no el modelo. La aprobación no debe pasar por el contenedor del modelo.
+- Permite cada cambio completo, sin `*` en las reglas de `sudo`.
+- Protege los contenedores que ya existen: la IA no debe poder borrarlos.
+
+## C6. Seguridad
+
+- **Nunca abras a internet los puertos del modelo, del chat ni de la API**, ni el 8006. Para usarlos desde fuera, usa una VPN como Tailscale.
+- Guarda el código de tu chat y tu API en Git, fuera del servidor: con un solo disco, una avería lo pierde.
+- Nunca pegues claves, tokens ni contraseñas en un chat ni en un repositorio.
+
+---
+
 ## Probado con
 
 - Proxmox VE 9.3.1 (Debian 13) y Claude Code 2.1.348, en diciembre de 2026.
 - La pestaña Claude Code funciona en un servidor real. La pestaña Files se ha probado en un navegador con el código de Proxmox, en una copia aislada. Los dos scripts se han probado de principio a fin en un Debian 13 limpio y aislado, pero **todavía no en una instalación nueva desde la ISO**.
 - Pruebas del selector y del visor: `python3 claude-panel/test_panel.py` y `node claude-panel/test_markdown.js`
 - Pruebas del explorador, como root en Proxmox: `perl -T claude-panel/test_files.pl`
+- La parte C describe un montaje que funciona en un servidor real, con `llama.cpp` solo en procesador. Los comandos llevan valores de ejemplo; no se han ejecutado tal cual.
 
 ## Licencia
 

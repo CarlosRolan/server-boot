@@ -1,0 +1,20 @@
+# Example: /etc/systemd/system/llama-server.service in the model container.
+# Change MODEL.gguf, -t (threads = cores of the container) and -c (context) to your model and machine.
+[Unit]
+Description=llama.cpp server
+After=network-online.target
+
+[Service]
+Environment="LD_LIBRARY_PATH=/opt/llama.cpp"
+# 127.0.0.1: the model has no password, so only programs inside the container may reach it.
+# --cache-ram limits the memory kept for earlier prompts; without it, it keeps growing.
+ExecStart=/opt/llama.cpp/llama-server -m /opt/models/MODEL.gguf \
+  -t 4 -c 8192 --host 127.0.0.1 --port 8080 --cache-ram 512
+User=llm
+Group=llm
+Restart=always
+RestartSec=3
+NoNewPrivileges=yes
+
+[Install]
+WantedBy=multi-user.target

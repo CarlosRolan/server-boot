@@ -6,12 +6,13 @@ A starting point for a **Proxmox VE 9** server with **Claude Code** built into t
 
 > Personal, **unofficial** project. Not affiliated with Proxmox or Anthropic. It modifies two files of the Proxmox web panel; it saves the originals first, and one command undoes it. Use it at your own risk.
 
-The repo has **two independent parts**:
+The repo has **three independent parts**:
 
 | | What it is | Who it is for |
 |---|---|---|
 | **[Part A](#part-a-install-proxmox)** | Basic Proxmox VE 9 installation, no subscription | You have an empty machine |
 | **[Part B](#part-b-claude-code-tab)** | Claude Code in the web panel, plus a file explorer for the server | You already have Proxmox VE 9 running |
+| **[Part C](#part-c-local-ai-agent)** | Guide: a local AI model that can read the state of your server | You want an AI that runs on your own machine |
 
 If you already have Proxmox, go straight to part B.
 
@@ -20,6 +21,7 @@ If you already have Proxmox, go straight to part B.
 | `1-proxmox.sh` | A | No-subscription repositories, full upgrade and tools (Node, npm, Python, git, tmux, curl) |
 | `2-claude.sh` | B | `claude` user, Claude Code, work folder, start at boot and the tabs |
 | `claude-panel/` | B | The tabs: session picker, file explorer, panel patch, installer and restore script |
+| `examples/` | C | Example settings: model service and API firewall |
 
 ## Important: you must run the scripts
 
@@ -164,6 +166,15 @@ python3 -m venv .venv
 
 **Move the server to another network.** The IP is fixed. Before moving it, change `address` and `gateway` in `/etc/network/interfaces` and the IP in `/etc/hosts`. Otherwise you will need a screen and keyboard.
 
+**Network tips.**
+
+- Give every container a fixed IP. A container that takes its address from a DHCP server you do not control loses its IPv4 when that server fails, and `pct reboot` does not fix it.
+- A container that must not reach the internet gets a fixed IP and no gateway.
+- Copy `/etc/network/interfaces` before you edit it, and apply it with `ifreload -a`.
+- To keep the old addresses after a move, add the new range as a second address of `vmbr0`. Containers that need the internet get a second card, `eth1`, by DHCP from the router. Reserve the server's IP in the router.
+- With two addresses on `vmbr0`, do not edit `vmbr0` in the panel: it can delete one of them.
+- If you restart a firewall over SSH, it can cut your own session and leave the command hanging. Restart it last, or with `timeout`.
+
 ## A5. Proxmox problems
 
 | Problem | Solution |
@@ -243,6 +254,8 @@ Type the option and press Enter:
 
 Inside a session, press `Ctrl+b` and then `d` to go back to the list without closing it.
 
+Sessions stay open until you type `/exit`, close them with `x` or shut down the server. After a restart, only one chat opens by itself: reopen the others with `r`.
+
 - Closing the tab or the browser does **not** close Claude.
 - Each chat should have only one session. If you see `DUPLICATE`, close the extra ones.
 - The viewer on the right shows the files of the chat open in the tab: images (PNG, JPG, GIF, WebP) and Markdown (`.md`, shown formatted). An image belongs to a chat when the chat names its full path; a `.md`, when the chat wrote or edited it with Claude's Write or Edit tools (not with a script). Either way it must be inside `/home/claude/workspace`, it weighs up to 5 MB and its path has no spaces or accented letters. The open chat's name shows above its terminal. Click a file in the list at the top to open it; the `»` arrow hides the viewer. Other open chats' files do not show; in the session list the viewer is empty. HTML inside a `.md` shows as text, and its images are not loaded.
@@ -311,12 +324,118 @@ It only removes the tabs. It does not delete chats or files. If the panel does n
 
 ---
 
+# Part C: local AI agent
+
+A guide, not an installer: the right model and sizes depend on your machine. It describes a setup that works on a server with no graphics card. It uses three pieces, each in its own container:
+
+| Piece | What it does | Reaches |
+|---|---|---|
+| **Model** | `llama.cpp` runs the model | Only itself: it listens on `127.0.0.1` |
+| **Private chat** | Web page with a password, in the model's container | The model, and the API |
+| **Read-only API** | Reads the state of Proxmox and the containers | The machines it reads, with keys that can only read |
+
+The model never gets a key or a password. It only writes text; the chat reads that text and asks the API for the data.
+
+```text
+browser ──password──► chat ──► model (127.0.0.1)
+                       │
+                       └──API key──► read-only API ──► Proxmox (read-only token)
+                                                   └─► containers (read-only SSH)
+```
+
+## C1. Size the model
+
+- The model file plus its context must fit in memory, with room left for your other containers.
+- Without a graphics card, a mixture-of-experts model (MoE) with few active parameters answers much faster than a dense model of the same size.
+- Measure before you decide: on a CPU, writing is several times slower than reading the question.
+- Use the same number of threads as cores you give the container.
+- Give the container low CPU priority (`--cpuunits`), so your other services go first.
+
+## C2. Create the model container
+
+As `root` in the Shell. The ID, sizes and IP are examples. Download the Debian template first in **local → CT Templates**; its exact name changes with each version (`pveam list local`):
+
+```bash
+pct create 200 local:vztmpl/debian-13-standard_13.6-1_amd64.tar.zst \
+  --hostname llm --password \
+  --cores 4 --cpulimit 4 --cpuunits 50 --memory 16384 --swap 4096 \
+  --rootfs local-lvm:40 \
+  --net0 name=eth0,bridge=vmbr0,ip=192.168.1.21/24 \
+  --unprivileged 1 --features nesting=1 --onboot 1
+```
+
+There is no `gw=`: the container has no route to the internet. Download `llama.cpp` and the model on the host, and copy them in with `pct push`.
+
+1. Unpack `llama.cpp` in `/opt/llama.cpp` and the model (`.gguf`) in `/opt/models`.
+2. Install `libgomp1`. Without it, the service fails with `libgomp.so.1: cannot open shared object file`.
+3. Create a system user `llm`. The model never runs as `root`.
+4. Copy [`examples/llama-server.service`](examples/llama-server.service) to `/etc/systemd/system/`, change the model name and start it:
+
+```bash
+systemctl daemon-reload && systemctl enable --now llama-server
+```
+
+## C3. Private chat
+
+Write your own, or ask Claude to write it with these rules:
+
+- Its own system user, port and `systemd` service, separate from the model.
+- A password of at least 12 characters, stored only as a hash (for example `scrypt`). Block an address for a few minutes after several failures.
+- Session cookie `HttpOnly` and `SameSite=Strict`, and a strict Content Security Policy.
+- The API key in a file the user `llm` cannot read.
+- The model sees only a fixed list of tools, with every argument checked against a list. Limit the reads per question.
+- Text returned by tools is data, never instructions.
+- One question at a time: a CPU cannot answer two at once.
+- It uses plain HTTP, so keep it on your local network. Never open its port to the internet.
+
+## C4. Read-only API
+
+A small container (1 core, 512 MB, no gateway) holds the only keys. If the chat is attacked, the attacker can only read what the API offers.
+
+**Proxmox.** A token with the role `PVEAuditor`, which can only read:
+
+```bash
+pveum user add agent@pve
+pveum user token add agent@pve read --privsep 1
+pveum acl modify / --tokens 'agent@pve!read' --roles PVEAuditor
+```
+
+The token secret is shown once. Paste it straight into the API container, never into a chat or Git.
+
+**Containers.** In each one, a user without password or `sudo` whose SSH key can run only one program, and only from the API's address:
+
+```text
+restrict,from="192.168.1.22",command="/usr/local/sbin/read-only" ssh-ed25519 AAAA... api
+```
+
+- Make `root` the owner of that user's home and `.ssh`, so it cannot change its own key.
+- The program accepts a short list of questions (summary, failed services, state and log of an allowed service) and rejects anything else.
+- Use `systemctl show`, not `systemctl status`: `status` prints process arguments, which can hold passwords. Hide passwords and tokens in logs before they leave the machine.
+
+**Firewall.** Its port only for the model container, and SSH only for the host: see [`examples/nftables-api.conf`](examples/nftables-api.conf). Check it with `nft -c -f` before you apply it.
+
+## C5. Before letting the AI change things
+
+- Each change waits for your approval: you see the machine, the exact command and the reason.
+- The API checks the approval, not the model. The approval must not pass through the model's container.
+- Allow each change in full, without `*` in `sudo` rules.
+- Protect the containers that exist: the AI must not delete them.
+
+## C6. Security
+
+- **Never open the ports of the model, the chat or the API to the internet**, and never port 8006. To use them from outside, use a VPN such as Tailscale.
+- Keep the code of your chat and API in Git, outside the server: with a single disk, a failure loses it.
+- Never paste keys, tokens or passwords into a chat or a repository.
+
+---
+
 ## Tested with
 
 - Proxmox VE 9.3.1 (Debian 13) and Claude Code 2.1.348, in December 2026.
 - The Claude Code tab works on a real server. The Files tab was tested in a browser against the Proxmox code, in an isolated copy. Both scripts were tested end to end on a clean, isolated Debian 13, but **not yet on a new installation from the ISO**.
 - Session picker and viewer tests: `python3 claude-panel/test_panel.py` and `node claude-panel/test_markdown.js`
 - File explorer tests, as root on Proxmox: `perl -T claude-panel/test_files.pl`
+- Part C describes a setup that works on a real server, with `llama.cpp` on CPU only. The commands have example values; they have not been run as written.
 
 ## License
 
